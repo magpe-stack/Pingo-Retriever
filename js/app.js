@@ -3,7 +3,7 @@
   'use strict';
 
   var E = window.PingoEngine, C = window.PingoCatalog, A = window.PingoAudio, SN = window.PingoSensors, SO = window.PingoSocial, QR = window.PingoQR;
-  var APP_VERSION = '1.1.0';
+  var APP_VERSION = '1.2.0';
   var LS_STATE = 'pingo-retriever:state:v1';
   var LS_SETTINGS = 'pingo-retriever:settings:v1';
   var ASSET_CACHE = 'pingo-emoji-v1'; // mesmo nome usado em sw.js
@@ -25,9 +25,10 @@
   var CALL_TEXT = {
     hunger: 'Pingo está com fome!', happy: 'Pingo quer brincar!', dirty: 'Pingo precisa de uma limpeza!',
     sick: 'Pingo não está bem…', tantrum: 'Pingo está fazendo birra!', sleepy: 'Pingo está com sono.',
-    light: 'Apague a luz para o Pingo dormir.'
+    light: 'Apague a luz para o Pingo dormir.', cold: 'Pingo está com frio!', walk: 'Pingo quer passear!'
   };
-  var CALL_ICON = { hunger: '🍖', happy: '🎾', dirty: '💩', sick: '🤒', tantrum: '💢', sleepy: '😴', light: '💡' };
+  function ct(k) { return (CALL_TEXT[k] || '').replace(/Pingo/g, state.pet.name || 'Pingo'); }
+  var CALL_ICON = { hunger: '🍖', happy: '🎾', dirty: '💩', sick: '🤒', tantrum: '💢', sleepy: '😴', light: '💡', cold: '🥶', walk: '🦮' };
   var CAUSE_TEXT = { age: 'velhice — foi brincar nas estrelas', sick: 'doença', neglect: 'falta de cuidados' };
   var EVENT_TEXT = { hatch: 'nasceu', evolve: 'evoluiu', sleep: 'dormiu', wake: 'acordou', poop: 'fez cocô', sick: 'ficou doente', tantrum: 'fez birra', end: 'partiu' };
   var STAGE_SCALE = { egg: 1, baby: 0.62, child: 0.78, teen: 0.92, adult: 1.05, senior: 0.98 };
@@ -266,7 +267,9 @@
   function render() {
     var p = state.pet, now = Date.now(), egg = p.stage === 'egg';
     // Cabeçalho
-    $('#genBadge').textContent = 'Geração ' + (state.gen || p.gen);
+    $('#genBadge').textContent = '· Geração ' + (state.gen || p.gen);
+    $('#petNameLabel').textContent = p.name;
+    $('#btnCard').setAttribute('aria-label', 'Carteirinha: Pingo Retriever, chamado ' + p.name + '. Toque para abrir');
     // Tela
     var dp = daypart(now);
     refs.screen.dataset.daypart = dp;
@@ -277,7 +280,7 @@
     refs.pet.style.setProperty('--pet-scale', STAGE_SCALE[p.stage] || 1);
     refs.egg.hidden = !egg;
     if (egg) { refs.petImg.hidden = true; refs.petFallback.hidden = true; }
-    refs.pet.setAttribute('aria-label', egg ? 'Ovo do Pingo' : 'Pingo Retriever, ' + E.STAGE_INFO[p.stage].label.toLowerCase());
+    refs.pet.setAttribute('aria-label', egg ? 'Ovo de ' + p.name : 'Pingo Retriever ' + p.name + ', ' + E.STAGE_INFO[p.stage].label.toLowerCase());
     applyAnim();
 
     // Cocôs
@@ -293,7 +296,7 @@
     if (key !== lastAlertKey) {
       refs.alerts.textContent = '';
       keys.forEach(function (k) {
-        var s = el('span', 'alert-ico', CALL_ICON[k]); s.setAttribute('role', 'img'); s.setAttribute('aria-label', CALL_TEXT[k]); s.title = CALL_TEXT[k];
+        var s = el('span', 'alert-ico', CALL_ICON[k]); s.setAttribute('role', 'img'); s.setAttribute('aria-label', ct(k)); s.title = ct(k);
         refs.alerts.appendChild(s);
       });
       lastAlertKey = key;
@@ -333,7 +336,7 @@
     // Fim de vida
     var ec = $('#endcard');
     if (p.ended && ec.hidden) {
-      $('#endText').textContent = 'Pingo se foi: ' + CAUSE_TEXT[p.ended.cause] + '. Viveu ' + E.fmtAge(p.ageMin) + '.';
+      $('#endText').textContent = p.name + ' se foi: ' + CAUSE_TEXT[p.ended.cause] + '. Viveu ' + E.fmtAge(p.ageMin) + '.';
       ec.hidden = false;
     } else if (!p.ended && !ec.hidden) ec.hidden = true;
 
@@ -435,7 +438,7 @@
     var now = Date.now();
     if (now < state.lastTick) { state.lastTick = now; return; } // relógio voltou: não pune nem recompensa
     var before = snap(state.pet), callsBefore = Object.keys(state.pet.calls);
-    var res = E.advance(state, state.lastTick, now);
+    var res = E.advance(state, state.lastTick, now, { tempC: (settings.sensors.weather && active.weather && env.tempC != null) ? env.tempC : null });
     var offline = res.gapMs >= 3 * 60000;
     if (offline) welcomeBack(res, before); else handleEvents(res.events);
     if (offline && state.pet.ended) handleEvents(res.events.filter(function (e) { return e.k === 'end'; }));
@@ -464,7 +467,7 @@
     if (!document.hidden && !offline) {
       A.play('alert'); vibrate([60, 40, 60]);
       if (!refs.bubble.hidden) return;
-      say(CALL_TEXT[keys[0]], { ms: 3000 });
+      say(ct(keys[0]), { ms: 3000 });
     } else {
       keys.forEach(notifyCall);
     }
@@ -488,7 +491,7 @@
     if (!settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
     var now = Date.now(); if (notifiedAt[key] && now - notifiedAt[key] < 15 * 60000) return;
     notifiedAt[key] = now;
-    var opts = { body: CALL_TEXT[key], tag: 'pingo-' + key, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'pt-BR' };
+    var opts = { body: ct(key), tag: 'pingo-' + key, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'pt-BR' };
     var viaSW = navigator.serviceWorker && navigator.serviceWorker.ready
       ? navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification('Pingo Retriever', opts); }) : Promise.reject();
     viaSW.catch(function () { try { new Notification('Pingo Retriever', opts); } catch (e) { /* sem suporte */ } });
@@ -523,12 +526,35 @@
     if (id === 'dlgStatus') fillStatus();
     if (id === 'dlgDiary') fillDiary();
     if (id === 'dlgAlbum') fillAlbum();
+    if (id === 'dlgCard') fillCard();
+    if (id === 'dlgAbout') $('#appVersion2').textContent = APP_VERSION;
     if (id === 'dlgSettings') syncSettingsUI();
     d.showModal();
+  }
+  function fillCard() {
+    var p = state.pet, G = $('#idcGrid'); G.textContent = '';
+    function row(k, v) { G.appendChild(el('dt', null, k)); G.appendChild(el('dd', null, v)); }
+    $('#idcNumber').textContent = 'Nº ' + p.id.toUpperCase();
+    row('Raça', 'Pingo Retriever');
+    row('Nome', p.name + (p.named ? '' : ' (padrão)'));
+    row('Geração', String(state.gen || p.gen));
+    row('Nascimento', new Date(p.bornAt).toLocaleDateString('pt-BR'));
+    row('Estágio', E.STAGE_INFO[p.stage].label);
+    row('Forma', p.stage === 'egg' ? '—' : E.FORMS[p.form].label);
+    row('Idade', p.stage === 'egg' ? 'ainda no ovo' : E.fmtAge(p.ageMin));
+    $('#nameInput').value = p.named ? p.name : '';
+    $('#nameInput').placeholder = p.name;
+  }
+  function submitName(ev) {
+    ev.preventDefault();
+    var r = E.rename(state, Date.now(), $('#nameInput').value);
+    if (!r.ok) { toast(r.msg); A.play('alert'); return; }
+    persist(); render(); fillCard(); A.play('win'); toast(r.msg); react(r);
   }
   function fillStatus() {
     var p = state.pet, L = $('#statusList'); L.textContent = '';
     function row(k, v) { L.appendChild(el('dt', null, k)); L.appendChild(el('dd', null, v)); }
+    row('Nome', p.name);
     row('Estágio', E.STAGE_INFO[p.stage].label);
     row('Forma', p.stage === 'egg' ? '—' : 'Retriever ' + E.FORMS[p.form].label);
     row('Idade', p.stage === 'egg' ? 'ainda no ovo' : E.fmtAge(p.ageMin));
@@ -852,6 +878,7 @@
       d.addEventListener('click', function (e) { if (e.target === d && d.id !== 'dlgConfirm') d.close(); });
       d.addEventListener('close', function () { if (d.id === 'dlgShare') stopScanUI(); if (opener && opener.focus && d.id !== 'dlgConfirm') try { opener.focus(); } catch (e) { /* ok */ } });
     });
+    $('#nameForm').addEventListener('submit', submitName);
     $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('dialog').close(); }); });
     $('#btnMute').addEventListener('click', function () { setMute(!settings.mute); });
     $('#optMute').addEventListener('change', function (e) { setMute(e.target.checked); });
@@ -1078,7 +1105,7 @@
     try { QR.draw($('#qrCanvas'), link, 6); box.hidden = false; }
     catch (e) { box.hidden = true; }
     var local = /^(localhost|127\.|\[::1\])/.test(location.hostname) || location.protocol === 'file:';
-    $('#dnaInfo').textContent = 'Pingo #' + dna.id + ' · Geração ' + dna.g + ' · ' + E.FORMS[dna.f].label + ' · ' + E.STAGE_INFO[dna.s].label +
+    $('#dnaInfo').textContent = dna.n + ' (#' + dna.id + ') · Geração ' + dna.g + ' · ' + E.FORMS[dna.f].label + ' · ' + E.STAGE_INFO[dna.s].label +
       (box.hidden ? ' · Link longo demais para QR: use Compartilhar ou Copiar.' : '') +
       (local ? ' · Atenção: o app está em endereço local; o link só abre neste aparelho. Publique em HTTPS para visitar outros aparelhos.' : '');
     var sb = $('#btnShareDna'); sb.disabled = !SO.canShare(); sb.textContent = SO.canShare() ? '📤 Compartilhar' : '📤 Compartilhar (indisponível)';
@@ -1091,7 +1118,7 @@
     var fl = $('#friendList'); fl.textContent = '';
     if (!state.friends.length) fl.appendChild(el('p', 'hint', 'Nenhuma visita ainda.'));
     state.friends.slice().reverse().forEach(function (f) {
-      var r = el('div', 'friend'); r.appendChild(el('span', null, 'Pingo #' + f.id + ' · ' + E.FORMS[f.form].label + ' · Ger. ' + f.gen));
+      var r = el('div', 'friend'); r.appendChild(el('span', null, (f.name || 'Pingo') + ' #' + f.id + ' · ' + E.FORMS[f.form].label + ' · Ger. ' + f.gen));
       r.appendChild(el('span', null, 'há ' + E.fmtAge((Date.now() - f.at) / 60000))); fl.appendChild(r);
     });
   }
@@ -1103,7 +1130,7 @@
     stopScanUI();
     return confirmDialog({
       title: 'Visita!', primary: true, ok: 'Receber visita',
-      text: 'O Pingo #' + dna.id + ' (Geração ' + dna.g + ', ' + E.FORMS[dna.f].label + ', ' + E.STAGE_INFO[dna.s].label + ', ' + String(dna.d).replace('.', ',') + ' dias) quer brincar com o seu. Receber?'
+      text: dna.n + ' (#' + dna.id + ', Geração ' + dna.g + ', ' + E.FORMS[dna.f].label + ', ' + E.STAGE_INFO[dna.s].label + ', ' + String(dna.d).replace('.', ',') + ' dias) quer brincar com o seu. Receber?'
     }).then(function (yes) {
       if (!yes) return;
       A.unlock(); tick();
@@ -1129,7 +1156,7 @@
   function bindSharing() {
     $('#btnShareDna').addEventListener('click', function () {
       if (!shareCtx) return;
-      SO.share({ title: 'Pingo Retriever', text: 'Visite o meu Pingo #' + shareCtx.dna.id + '!', url: shareCtx.link }).then(function (r) {
+      SO.share({ title: 'Pingo Retriever', text: 'Visite o meu Pingo Retriever, ' + shareCtx.dna.n + '!', url: shareCtx.link }).then(function (r) {
         if (r === 'unsupported') toast('Compartilhamento indisponível. Use “Copiar link”.');
       });
     });

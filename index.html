@@ -35,10 +35,10 @@
 
 <div class="app" id="app">
   <header class="topbar">
-    <div class="brand">
-      <h1 class="brand-name">Pingo<span class="long"> Retriever</span></h1>
-      <span class="gen" id="genBadge">Geração 1</span>
-    </div>
+    <button type="button" class="brand idcard-btn" id="btnCard" data-open="dlgCard" aria-label="Abrir a carteirinha do pet">
+      <h1 class="brand-name">Pingo Retriever</h1>
+      <span class="pet-name"><span aria-hidden="true">🐾</span> <span id="petNameLabel">Pingo</span> <span class="gen" id="genBadge">· Geração 1</span></span>
+    </button>
     <div class="top-actions">
       <button type="button" class="icon-btn" id="btnMute" aria-label="Silenciar sons" aria-pressed="false"><span aria-hidden="true">🔊</span></button>
       <button type="button" class="icon-btn" id="btnScheme" aria-label="Alternar entre tema claro e escuro"><span aria-hidden="true">🌓</span></button>
@@ -128,12 +128,53 @@
   <div class="sheet-head"><h2 id="tMenu">Menu</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
   <div class="sheet-body">
     <div class="menu-grid">
+      <button type="button" class="tab" data-open="dlgCard">🪪 Carteirinha <small>raça · nome</small></button>
       <button type="button" class="tab" data-open="dlgStatus">📋 Status</button>
       <button type="button" class="tab" data-open="dlgDiary">📖 Diário</button>
       <button type="button" class="tab" data-open="dlgAlbum">🖼️ Álbum <small id="albumCount"></small></button>
       <button type="button" class="tab" data-open="dlgShare">🔗 Compartilhar <small>DNA · visitas · backup</small></button>
       <button type="button" class="tab" data-open="dlgSettings">⚙️ Ajustes <small>temas · sensores</small></button>
+      <button type="button" class="tab" data-open="dlgAbout">ℹ️ Sobre <small>links · licenças</small></button>
     </div>
+  </div>
+</dialog>
+
+<!-- Carteirinha do pet -->
+<dialog id="dlgCard" class="sheet small" aria-labelledby="tCard">
+  <div class="sheet-head"><h2 id="tCard">Carteirinha do pet</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body">
+    <div class="idcard" id="idCard">
+      <div class="idcard-top"><span>🐾 Identificação de pet</span><span id="idcNumber"></span></div>
+      <dl class="idcard-grid" id="idcGrid"></dl>
+    </div>
+    <form id="nameForm" class="name-form" autocomplete="off">
+      <label for="nameInput">Nome do pet <small>(1 a 12 letras ou números; pode trocar quando quiser)</small></label>
+      <div class="name-row">
+        <input id="nameInput" type="text" maxlength="12" inputmode="text" enterkeyhint="done" spellcheck="false" autocapitalize="words">
+        <button type="submit" class="btn primary">Salvar nome</button>
+      </div>
+      <p class="hint">A raça é sempre <strong>Pingo Retriever</strong>. O nome aparece na tela, no diário, no DNA e nas visitas.</p>
+    </form>
+  </div>
+</dialog>
+
+<!-- Sobre / links / licenças -->
+<dialog id="dlgAbout" class="sheet" aria-labelledby="tAbout">
+  <div class="sheet-head"><h2 id="tAbout">Sobre o Pingo Retriever</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body">
+    <p>Pingo Retriever · v<span id="appVersion2"></span> · Tamagotchi PWA offline.</p>
+    <h3>Links</h3>
+    <ul class="links">
+      <li><a href="https://magpe-stack.github.io/Pingo-Retriever/" target="_blank" rel="noopener noreferrer">Jogar online (GitHub Pages)</a></li>
+      <li><a href="https://github.com/magpe-stack/Pingo-Retriever" target="_blank" rel="noopener noreferrer">Código-fonte no GitHub</a></li>
+      <li><a href="https://github.com/magpe-stack/Pingo-Retriever/blob/main/README.md" target="_blank" rel="noopener noreferrer">README do projeto</a></li>
+    </ul>
+    <h3>Licenças</h3>
+    <ul class="links">
+      <li><strong>Código do app:</strong> licença MIT (arquivo <code>LICENSE</code>). Você pode usar, copiar e modificar, mantendo o aviso de copyright.</li>
+      <li><strong>Emojis animados:</strong> <a href="https://googlefonts.github.io/noto-emoji-files/" target="_blank" rel="noopener noreferrer">Noto Emoji, do Google</a>. Segundo essa página, o Animated Noto Emoji usa a licença <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>: é preciso dar o crédito ao Google/Noto Emoji.</li>
+    </ul>
+    <p class="hint">Emojis animados © Google, Noto Emoji, usados sob CC BY 4.0. Os detalhes completos estão no arquivo <code>NOTICE.md</code>.</p>
   </div>
 </dialog>
 

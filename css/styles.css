@@ -38,8 +38,17 @@ body { height: 100vh; height: 100dvh; }
 .main { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 8px; min-height: 0; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; }
 .brand { min-width: 0; line-height: 1.1; }
+.idcard-btn { background: none; border: 0; padding: 2px 4px; margin: 0; text-align: left; color: inherit; font: inherit; border-radius: 10px; cursor: pointer; }
+.idcard-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pet-name { display: block; font-size: .8rem; font-weight: 700; max-width: 52vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idcard { border: 2px solid var(--ink); border-radius: 14px; background: var(--panel); box-shadow: 0 2px 0 var(--ink); overflow: hidden; margin-bottom: 12px; }
+.idcard-top { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; background: var(--fill); color: var(--on-accent); font-size: .75rem; font-weight: 700; font-family: var(--mono); }
+.idcard-grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; padding: 10px; font-size: .88rem; }
+.idcard-grid dt { color: var(--muted); } .idcard-grid dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.name-form label { display: block; font-weight: 700; margin-bottom: 4px; } .name-form small { font-weight: 400; color: var(--muted); }
+.name-row { display: flex; gap: 8px; } .name-row input { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--ink); background: var(--bg); color: var(--ink); }
+.links { padding-left: 1.1rem; margin: 6px 0 10px; } .links li { margin: 6px 0; overflow-wrap: anywhere; }
 .brand-name { margin: 0; font-family: var(--mono); font-size: 1rem; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; }
-.brand-name .long { display: inline; }
 .gen { font-size: .7rem; color: var(--muted); font-family: var(--mono); }
 .top-actions { display: flex; gap: 6px; flex: none; }
 .icon-btn {
@@ -239,9 +248,8 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .55); }
   .stats { align-self: end; }
   .actions { align-self: start; grid-template-rows: repeat(2, minmax(0, 1fr)); height: 100%; }
   .act { height: auto; min-height: 40px; }
-  .brand-name .long { display: none; }
 }
-@media (max-width: 420px) { .brand-name .long { display: none; } }
+@media (max-width: 380px) { .brand-name { font-size: .88rem; } }
 @media (max-height: 600px) and (orientation: portrait) { .stats { gap: 2px 8px; } .meter-top { margin-bottom: 0; } }
 
 @media (prefers-reduced-motion: reduce) {

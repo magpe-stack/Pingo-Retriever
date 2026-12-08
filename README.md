@@ -44,6 +44,21 @@ Para lançar uma atualização: altere `VERSION` em `sw.js` (e `APP_VERSION` em 
 ## Reset seguro
 Ajustes > Resetar pet: 2 confirmações; a 2ª libera o botão só após 3 s. Álbum de emoções e ajustes são mantidos.
 
+## Links
+- Jogar online: https://magpe-stack.github.io/Pingo-Retriever/
+- Repositório: https://github.com/magpe-stack/Pingo-Retriever
+- README: https://github.com/magpe-stack/Pingo-Retriever/blob/main/README.md
+
+## Licenças
+- **Código:** MIT — veja `LICENSE`.
+- **Emojis animados:** Noto Emoji, do Google (https://googlefonts.github.io/noto-emoji-files/), licença **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Crédito: "Animated Noto Emoji © Google". Detalhes em `NOTICE.md`.
+
+## Novidades da v1.2 (etapa 1)
+- **Carteirinha do pet:** a tela sempre mostra a raça "Pingo Retriever" e o nome que o tutor escolheu; toque no cabeçalho para ver e trocar o nome (1 a 12 caracteres, a qualquer momento).
+- **Ritmo mais rápido:** ovo choca em 1 min; bebê até 2 h, jovem 8 h, adolescente 1 dia, adulto 3 dias, sênior 7 dias (vida de ~10 dias); necessidades caem cerca de 2× mais rápido; proteção offline de 12 h.
+- **Novas necessidades:** conforto térmico (cobertor; usa a temperatura real se o sensor de clima estiver ligado) e vontade de passear. As ações para atendê-las chegam com os menus (etapa 3).
+- **Save v2:** saves antigos (v1) abrem normalmente e ganham os campos novos com valores padrão. O nome vai no DNA e nas visitas.
+
 ## Novidades da v1.1
 **Tela única:** o app usa `100dvh` e nunca rola (vertical ou horizontal), de 320x568 a 1920x1080, em retrato e paisagem. Status, diário, álbum, compartilhar e ajustes ficam no menu ☰ (gavetas que abrem sobre a tela).
 

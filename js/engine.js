@@ -6,30 +6,30 @@
   'use strict';
 
   var MIN = 60000, HOUR = 3600000, DAY = 86400000;
-  var FORMAT_VERSION = 1;
+  var FORMAT_VERSION = 2;
   var APP_ID = 'pingo-retriever';
-  var EGG_MS = 3 * MIN;                // tempo até o ovo chocar
-  var LIFESPAN_MIN = 14 * 1440;        // 14 dias de vida natural
-  var OFFLINE_GRACE_MS = 24 * HOUR;    // proteção: o pet não morre numa única ausência < 24 h
-  var CALL_MISTAKE_MS = 25 * MIN;      // chamado ignorado por 25 min = erro de cuidado
-  var TANTRUM_MS = 20 * MIN;
+  var EGG_MS = 1 * MIN;                // tempo até o ovo chocar
+  var LIFESPAN_MIN = 10 * 1440;        // 10 dias de vida natural
+  var OFFLINE_GRACE_MS = 12 * HOUR;    // proteção: o pet não morre numa única ausência < 12 h
+  var CALL_MISTAKE_MS = 15 * MIN;      // chamado ignorado por 15 min = erro de cuidado
+  var TANTRUM_MS = 12 * MIN;
 
   var STAGES = ['egg', 'baby', 'child', 'teen', 'adult', 'senior'];
   var STAGE_INFO = {
     egg:    { label: 'Ovo',         from: 0,        ideal: 0 },
     baby:   { label: 'Filhote',     from: 0,        ideal: 800 },
-    child:  { label: 'Jovem',       from: 12 * 60,  ideal: 4000 },
-    teen:   { label: 'Adolescente', from: 48 * 60,  ideal: 14000 },
-    adult:  { label: 'Adulto',      from: 4 * 1440, ideal: 29000 },
-    senior: { label: 'Sênior',      from: 10 * 1440, ideal: 28000 }
+    child:  { label: 'Jovem',       from: 2 * 60,   ideal: 4000 },
+    teen:   { label: 'Adolescente', from: 8 * 60,   ideal: 14000 },
+    adult:  { label: 'Adulto',      from: 1440,     ideal: 29000 },
+    senior: { label: 'Sênior',      from: 3 * 1440, ideal: 28000 }
   };
   var FORMS = {
     radiante: { label: 'Radiante', decay: 0.9, tantrum: 0.7 },
     comum:    { label: 'Comum',    decay: 1.0, tantrum: 1.0 },
     travesso: { label: 'Travesso', decay: 1.1, tantrum: 1.5 }
   };
-  var CALL_KEYS = ['hunger', 'happy', 'dirty', 'sick', 'tantrum', 'sleepy', 'light'];
-  var NO_MISTAKE = { light: 1, sleepy: 1 };
+  var CALL_KEYS = ['hunger', 'happy', 'dirty', 'sick', 'tantrum', 'sleepy', 'light', 'cold', 'walk'];
+  var NO_MISTAKE = { light: 1, sleepy: 1, walk: 1 };
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function num(v, min, max, def) {
@@ -45,7 +45,7 @@
 
   /* ---------------- Diário procedural: várias frases curtas por evento ---------------- */
   var PHRASES = {
-    birth: ['Pingo nasceu! Geração {g}.', 'A casca rachou: oi, mundo! Geração {g}.', 'Chegou um filhote novo. Geração {g}.'],
+    birth: ['{n} nasceu! Geração {g}.', 'A casca rachou: oi, mundo! Geração {g}.', 'Chegou um filhote novo. Geração {g}.'],
     evolve: ['Evoluiu para {stage} ({form}).', 'Cresceu: agora é {stage} ({form}).', 'Virou {stage} ({form})!'],
     sleep_night: ['Foi dormir sob as estrelas.', 'Bocejou e apagou.', 'Enrolou o rabo e dormiu.'],
     sleep_nap: ['Caiu de sono.', 'Tirou uma sonequinha.', 'Cansou e deitou.'],
@@ -67,20 +67,23 @@
     discipline_bad: ['Bronca sem motivo… ficou triste.', 'Levou bronca injusta e ficou chateado.'],
     game_win: ['Pega-Bola: {n} bolinhas, vitória!', 'Ganhou o Pega-Bola com {n} bolinhas!'],
     game_lose: ['Pega-Bola: {n} bolinhas.', 'Perdeu por pouco: {n} bolinhas.'],
-    end_age: ['Pingo viveu uma vida longa e foi brincar nas estrelas.'],
-    end_sick: ['Pingo não resistiu à doença.'],
-    end_neglect: ['Pingo ficou sem cuidados e foi embora.'],
+    end_age: ['{n} viveu uma vida longa e foi brincar nas estrelas.'],
+    end_sick: ['{n} não resistiu à doença.'],
+    end_neglect: ['{n} ficou sem cuidados e foi embora.'],
+    blanket: ['Foi coberto e se aninhou.', '{n} ganhou um cobertor quentinho.'],
+    walk: ['Passeou pela vizinhança, farejando tudo.', '{n} puxou a guia, feliz da vida.', 'Passeio na rua: muitos cheiros novos.'],
+    name: ['Agora atende por {n}.', 'O tutor escolheu o nome: {n}.', 'Registrado na carteirinha como {n}.'],
     gen: ['Um novo ovo apareceu — Geração {g}.', 'Geração {g} começou com um ovo novo.'],
     pet: ['Ganhou carinho e fechou os olhinhos.', 'Derreteu com o carinho.', 'Pediu mais cafuné.'],
-    visit: ['Recebeu a visita do Pingo #{id} ({form}, Geração {g}).', 'Brincou com o Pingo #{id} ({form}).'],
+    visit: ['Recebeu a visita de {vn} (#{id}, {form}, Geração {g}).', 'Brincou com {vn} (#{id}, {form}).'],
     shake: ['Foi sacudido e ficou tonto.', 'O mundo girou: tontura!'],
     sound_cheer: ['Gostou do som e dançou.', 'Ouviu música e abanou o rabo.'],
     sound_stress: ['Muito barulho: ficou estressado.', 'Tapou as orelhas com o barulho.'],
-    weather_hot: ['Lá fora: {t}°C. Pingo está derretendo.', 'Calorão ({t}°C): língua de fora.'],
-    weather_cold: ['Lá fora: {t}°C. Pingo está tremendo.', 'Friozinho ({t}°C): quer cobertor.'],
-    weather_rain: ['Está chovendo ({t}°C). Pingo olha pela janela.', 'Chuva lá fora ({t}°C).'],
+    weather_hot: ['Lá fora: {t}°C. {n} está derretendo.', 'Calorão ({t}°C): língua de fora.'],
+    weather_cold: ['Lá fora: {t}°C. {n} está tremendo.', 'Friozinho ({t}°C): quer cobertor.'],
+    weather_rain: ['Está chovendo ({t}°C). {n} olha pela janela.', 'Chuva lá fora ({t}°C).'],
     weather_mild: ['Tempo agradável ({t}°C).', 'Clima gostoso: {t}°C.'],
-    battery_low: ['Bateria baixa ({p}%): bocejou de cansaço.', 'Aparelho com {p}%: Pingo ficou sonolento.'],
+    battery_low: ['Bateria baixa ({p}%): bocejou de cansaço.', 'Aparelho com {p}%: {n} ficou sonolento.'],
     battery_charge: ['Ligou na tomada: cócegas de energia.', 'Carregando: Pingo sentiu um friozinho bom.'],
     light_auto: ['Apagou a luz sozinho (sensor de luz).', 'Escureceu e a luz foi apagada.']
   };
@@ -95,16 +98,24 @@
     return s;
   }
 
+  /** Nome do pet: 1–12 caracteres (letras, números, espaço, hífen, apóstrofo, ponto). Devolve '' se inválido. */
+  function sanitizeName(v) {
+    if (typeof v !== 'string') return '';
+    var t = v.normalize ? v.normalize('NFC') : v;
+    t = t.replace(/[^\p{L}\p{N} '\-.]/gu, '').replace(/\s+/g, ' ').trim();
+    return t.slice(0, 12).trim();
+  }
   function newPet(now, gen) {
     return {
-      id: randId(), stage: 'egg', gen: gen, bornAt: now, hatchAt: now + EGG_MS, ageMin: 0,
+      id: randId(), name: 'Pingo', named: false, stage: 'egg', gen: gen, bornAt: now, hatchAt: now + EGG_MS, ageMin: 0,
       hunger: 80, happy: 80, energy: 90, hygiene: 100, health: 100, discipline: 50,
       weight: 0, sick: false, pills: 0, poops: 0, poopTimer: null,
       sleeping: false, lightOn: true, stayAwake: false,
+      comfort: 100, blanket: false, walkNeed: 100, lastWalkAt: 0,
       tantrum: false, tantrumSince: 0,
       form: 'comum', careAcc: 0, careDt: 0, mistakesSinceEvo: 0, careMistakes: 0,
       calls: {}, ended: null,
-      stats: { meals: 0, snacks: 0, games: 0, wins: 0, pills: 0, cleans: 0, pets: 0, visits: 0 }
+      stats: { meals: 0, snacks: 0, games: 0, wins: 0, pills: 0, cleans: 0, pets: 0, visits: 0, walks: 0, blankets: 0 }
     };
   }
 
@@ -142,6 +153,8 @@
     if (pet.tantrum) c.tantrum = true;
     if (pet.energy < 15 && !pet.sleeping) c.sleepy = true;
     if (pet.sleeping && pet.lightOn) c.light = true;
+    if (pet.comfort < 30) c.cold = true;
+    if (pet.walkNeed < 20 && !pet.sleeping) c.walk = true;
     return c;
   }
 
@@ -153,7 +166,7 @@
       cause: cause, at: t, stage: pet.stage
     });
     if (state.history.length > 30) state.history.shift();
-    addLog(state, t, 'end', phrase('end_' + cause));
+    addLog(state, t, 'end', phrase('end_' + cause, { n: pet.name }));
     out.events.push({ k: 'end', cause: cause });
   }
 
@@ -171,7 +184,7 @@
     var pet = state.pet;
     pet.stage = 'baby'; pet.ageMin = 0; pet.weight = STAGE_INFO.baby.ideal;
     pet.hunger = 80; pet.happy = 90; pet.energy = 90; pet.hygiene = 100; pet.health = 100;
-    addLog(state, Math.min(t, pet.hatchAt), 'birth', phrase('birth', { g: pet.gen }));
+    addLog(state, Math.min(t, pet.hatchAt), 'birth', phrase('birth', { g: pet.gen, n: pet.name }));
     out.events.push({ k: 'hatch' });
   }
 
@@ -199,26 +212,39 @@
         out.events.push({ k: 'sleep' });
       }
     } else if (!night && pet.energy >= 90) {
-      pet.sleeping = false;
+      pet.sleeping = false; pet.blanket = false;
       addLog(state, t, 'wake', phrase('wake', null, rand));
       out.events.push({ k: 'wake' });
     }
 
     var f = FORMS[pet.form] || FORMS.comum;
     if (pet.sleeping) {
-      pet.hunger -= 3 * h * f.decay;
-      pet.happy -= 1.5 * h * f.decay;
-      pet.energy += (pet.lightOn ? 5 : 16) * h;
-      if (pet.lightOn) pet.happy -= 2 * h;
+      pet.hunger -= 5 * h * f.decay;
+      pet.happy -= 2.5 * h * f.decay;
+      pet.energy += (pet.lightOn ? 8 : 22) * h;
+      if (pet.lightOn) pet.happy -= 4 * h;
     } else {
-      pet.hunger -= 9 * h * f.decay;
-      pet.happy -= 7 * h * f.decay;
-      pet.energy -= 5 * h;
-      pet.weight = Math.max(idealWeight(pet) * 0.8, pet.weight * (1 - 0.0015 * h));
+      pet.hunger -= 14 * h * f.decay;
+      pet.happy -= 11 * h * f.decay;
+      pet.energy -= 8 * h;
+      pet.weight = Math.max(idealWeight(pet) * 0.8, pet.weight * (1 - 0.003 * h));
     }
-    pet.hygiene -= (2.5 + 3.5 * pet.poops) * h;
+    pet.hygiene -= (4 + 5 * pet.poops) * h;
     pet.hunger = clamp(pet.hunger, 0, 100); pet.happy = clamp(pet.happy, 0, 100);
     pet.energy = clamp(pet.energy, 0, 100); pet.hygiene = clamp(pet.hygiene, 0, 100);
+
+    // Conforto térmico: dormindo sem cobertor esfria (mais rápido com frio lá fora); com cobertor, aquece
+    var tc = ctx.tempC;
+    var chill = pet.sleeping && !pet.blanket ? 30 : 0;
+    if (tc != null && tc < 15) chill += (15 - tc) * 1.2;
+    if (pet.blanket) chill -= 40;
+    if (tc != null && tc > 30 && !pet.blanket) chill -= 10;
+    pet.comfort = clamp(pet.comfort - chill * h + (chill <= 0 ? 25 * h : 0), 0, 100);
+    if (pet.comfort < 20) pet.happy = clamp(pet.happy - 4 * h, 0, 100);
+    // Vontade de passear
+    if (!pet.sleeping) pet.walkNeed = clamp(pet.walkNeed - 9 * h, 0, 100);
+    if (pet.walkNeed < 10) pet.happy = clamp(pet.happy - 3 * h, 0, 100);
+    // Cobertor sai ao acordar
 
     // Cocô
     if (pet.poopTimer != null) {
@@ -233,7 +259,7 @@
     // Doença
     if (!pet.sick) {
       var risky = pet.hygiene < 25 || pet.poops >= 3 || pet.hunger < 15 || pet.happy < 10;
-      var rate = risky ? 0.12 : 0.004;
+      var rate = risky ? 0.2 : 0.008;
       if (rand() < 1 - Math.exp(-rate * h)) {
         pet.sick = true; pet.pills = 2;
         addLog(state, t, 'sick', phrase('sick', null, rand));
@@ -244,7 +270,7 @@
     // Birra
     if (!pet.sleeping) {
       if (!pet.tantrum) {
-        var tr = (pet.discipline < 50 ? 0.25 : 0.10) * f.tantrum;
+        var tr = (pet.discipline < 50 ? 0.4 : 0.16) * f.tantrum;
         if (rand() < 1 - Math.exp(-tr * h)) {
           pet.tantrum = true; pet.tantrumSince = t;
           addLog(state, t, 'tantrum', phrase('tantrum', null, rand));
@@ -259,15 +285,15 @@
 
     // Saúde
     var dmg = 0;
-    if (pet.hunger <= 0) dmg += 6;
-    if (pet.energy <= 0) dmg += 4;
-    if (pet.hygiene < 10) dmg += 3;
-    if (pet.sick) dmg += 5;
-    if (pet.poops >= 3) dmg += 1.5;
-    if (pet.weight > idealWeight(pet) * 1.5) dmg += 1.5;
+    if (pet.hunger <= 0) dmg += 9;
+    if (pet.energy <= 0) dmg += 6;
+    if (pet.hygiene < 10) dmg += 4.5;
+    if (pet.sick) dmg += 7;
+    if (pet.poops >= 3) dmg += 2.2;
+    if (pet.weight > idealWeight(pet) * 1.5) dmg += 2.2;
     var prevHealth = pet.health;
     if (dmg > 0) pet.health -= dmg * h;
-    else if (!pet.sick && Math.min(pet.hunger, pet.happy, pet.energy, pet.hygiene) >= 30) pet.health += 3 * h;
+    else if (!pet.sick && Math.min(pet.hunger, pet.happy, pet.energy, pet.hygiene) >= 30) pet.health += 5 * h;
     pet.health = clamp(pet.health, 0, 100);
     if (ctx.offline && (t - ctx.t0) < OFFLINE_GRACE_MS) pet.health = Math.max(pet.health, Math.min(prevHealth, 5));
     if (pet.health <= 0) { endPet(state, t, pet.sick ? 'sick' : 'neglect', out); return; }
@@ -297,7 +323,7 @@
     if (pet.ended) { state.lastTick = t1; return out; }
     var total = t1 - t0;
     var stepMs = Math.max(MIN, Math.ceil(total / 3000 / MIN) * MIN);
-    var ctx = { rand: opts.rand || Math.random, offline: total > 3 * MIN, t0: t0 };
+    var ctx = { rand: opts.rand || Math.random, offline: total > 3 * MIN, t0: t0, tempC: typeof opts.tempC === 'number' ? opts.tempC : null };
     var t = t0;
     while (t < t1 && !state.pet.ended) {
       var dt = Math.min(stepMs, t1 - t);
@@ -311,7 +337,7 @@
   /* ---------------- Ações ---------------- */
   function R(ok, msg, emotion, sound) { return { ok: ok, msg: msg, emotion: emotion, sound: sound }; }
   function blocked(pet) {
-    if (pet.ended) return R(false, 'Pingo não está mais aqui.', 'sad', 'alert');
+    if (pet.ended) return R(false, pet.name + ' não está mais aqui.', 'sad', 'alert');
     if (pet.stage === 'egg') return R(false, 'Ainda é um ovo…', 'surprise', 'alert');
     return null;
   }
@@ -329,15 +355,15 @@
     if (meal && pet.hunger >= 90) return R(false, 'Sem fome agora. Recusou a refeição.', 'anger', 'alert');
     if (!meal && (pet.hunger >= 95 || pet.happy >= 96)) return R(false, 'Não quer lanche agora.', 'curious', 'alert');
     if (meal) {
-      pet.hunger = clamp(pet.hunger + 35, 0, 100); pet.happy = clamp(pet.happy + 2, 0, 100);
+      pet.hunger = clamp(pet.hunger + 45, 0, 100); pet.happy = clamp(pet.happy + 2, 0, 100);
       pet.weight *= 1.02; pet.stats.meals++;
       addLog(state, now, 'meal', phrase('meal') + flavor(now));
     } else {
-      pet.hunger = clamp(pet.hunger + 10, 0, 100); pet.happy = clamp(pet.happy + 10, 0, 100);
+      pet.hunger = clamp(pet.hunger + 14, 0, 100); pet.happy = clamp(pet.happy + 10, 0, 100);
       pet.weight *= 1.03; pet.stats.snacks++;
       addLog(state, now, 'snack', phrase('snack'));
     }
-    if (pet.poopTimer == null && pet.poops < 4) pet.poopTimer = 45 + (rand || Math.random)() * 75;
+    if (pet.poopTimer == null && pet.poops < 4) pet.poopTimer = 30 + (rand || Math.random)() * 30;
     return R(true, meal ? 'Nham nham! Refeição completa.' : 'Lanchinho gostoso!', 'hunger', 'eat');
   }
 
@@ -390,7 +416,7 @@
       if (!night && pet.energy > 85) return R(false, 'Sem sono agora.', 'curious', 'alert');
       pet.sleeping = true; pet.stayAwake = false;
       addLog(state, now, 'sleep', phrase('sleep_manual'));
-      return R(true, 'Boa noite, Pingo…', 'sleep', 'sleep');
+      return R(true, 'Boa noite, ' + pet.name + '…', 'sleep', 'sleep');
     }
     if (pet.energy < 25 && night) return R(false, 'Ainda está muito cansado.', 'sleep', 'alert');
     pet.sleeping = false; if (night) pet.stayAwake = true;
@@ -410,11 +436,41 @@
   function playResult(state, now, score, target) {
     var pet = state.pet, win = score >= target;
     pet.happy = clamp(pet.happy + (win ? 30 : 12), 0, 100);
-    pet.energy = clamp(pet.energy - 12, 0, 100);
-    pet.hunger = clamp(pet.hunger - 8, 0, 100);
+    pet.energy = clamp(pet.energy - 14, 0, 100);
+    pet.hunger = clamp(pet.hunger - 10, 0, 100);
     pet.weight *= 0.98; pet.stats.games++; if (win) pet.stats.wins++;
     addLog(state, now, 'game', phrase(win ? 'game_win' : 'game_lose', { n: score }) + flavor(now));
     return R(true, win ? 'Vitória! ' + score + ' bolinhas!' : score + ' bolinhas. Quase!', win ? 'joy' : 'sad', win ? 'win' : 'lose');
+  }
+
+  /** Cobertor: só faz sentido com o pet dormindo ou com frio. */
+  function blanket(state, now) {
+    var pet = state.pet, b = blocked(pet); if (b) return b;
+    if (pet.blanket) return R(false, 'Já está coberto.', 'joy', 'alert');
+    if (!pet.sleeping && pet.comfort >= 60) return R(false, 'Sem frio agora.', 'curious', 'alert');
+    pet.blanket = true; pet.stats.blankets++;
+    pet.comfort = clamp(pet.comfort + 25, 0, 100);
+    pet.happy = clamp(pet.happy + 4, 0, 100);
+    addLog(state, now, 'blanket', phrase('blanket', { n: pet.name }));
+    return R(true, 'Cobertorzinho no lugar.', 'joy', 'pet');
+  }
+
+  /** Passeio: gasta energia e fome, atende a vontade de passear, ajuda no peso. */
+  function walk(state, now, rand) {
+    var pet = state.pet, b = blocked(pet); if (b) return b;
+    if (pet.sleeping) return R(false, 'Está dormindo.', 'sleep', 'alert');
+    if (pet.sick) return R(false, 'Doente demais para passear.', 'fear', 'alert');
+    if (pet.energy < 20) return R(false, 'Cansado demais para passear.', 'sleep', 'alert');
+    if (pet.hunger < 10) return R(false, 'Com fome demais para passear.', 'hunger', 'alert');
+    pet.walkNeed = 100; pet.lastWalkAt = now; pet.stats.walks++;
+    pet.happy = clamp(pet.happy + 22, 0, 100);
+    pet.energy = clamp(pet.energy - 15, 0, 100);
+    pet.hunger = clamp(pet.hunger - 8, 0, 100);
+    pet.hygiene = clamp(pet.hygiene - 6, 0, 100);
+    pet.weight = Math.max(idealWeight(pet) * 0.8, pet.weight * 0.985);
+    if (pet.poopTimer == null && pet.poops < 4 && (rand || Math.random)() < 0.5) pet.poopTimer = 1;
+    addLog(state, now, 'walk', phrase('walk', { n: pet.name }));
+    return R(true, 'Que passeio bom!', 'fun', 'win');
   }
 
   /** Carinho (gesto de arrastar sobre o Pingo ou Enter com foco nele). */
@@ -450,19 +506,20 @@
   function note(state, now, kind, vars) {
     var map = { hot: 'weather_hot', cold: 'weather_cold', rain: 'weather_rain', mild: 'weather_mild', batteryLow: 'battery_low', charging: 'battery_charge', lightAuto: 'light_auto' };
     var k = map[kind]; if (!k) return;
+    vars = vars || {}; vars.n = state.pet.name;
     addLog(state, now, k.indexOf('weather') === 0 ? 'weather' : k.indexOf('battery') === 0 ? 'battery' : 'light', phrase(k, vars));
   }
 
   /* ---------------- DNA e visitas ---------------- */
   function makeDna(state) {
     var p = state.pet;
-    return { a: APP_ID, v: 1, id: p.id, g: state.gen || p.gen, f: p.form, s: p.stage, d: Math.round(p.ageMin / 1440 * 10) / 10, e: state.seen.length, c: p.careMistakes };
+    return { a: APP_ID, v: 1, n: p.name, id: p.id, g: state.gen || p.gen, f: p.form, s: p.stage, d: Math.round(p.ageMin / 1440 * 10) / 10, e: state.seen.length, c: p.careMistakes };
   }
   function validateDna(o) {
     if (!o || typeof o !== 'object' || o.a !== APP_ID) throw new Error('Este código não é um DNA de Pingo Retriever.');
     if (typeof o.id !== 'string' || !/^[a-z0-9]{4,12}$/.test(o.id)) throw new Error('DNA com identificação inválida.');
     return {
-      id: o.id, g: Math.round(num(o.g, 1, 9999, 1)), f: FORMS[o.f] ? o.f : 'comum',
+      id: o.id, n: sanitizeName(o.n) || 'Pingo', g: Math.round(num(o.g, 1, 9999, 1)), f: FORMS[o.f] ? o.f : 'comum',
       s: STAGES.indexOf(o.s) >= 0 ? o.s : 'baby', d: num(o.d, 0, 9999, 0), e: Math.round(num(o.e, 0, 500, 0)), c: Math.round(num(o.c, 0, 99999, 0))
     };
   }
@@ -473,10 +530,20 @@
     if (f && now - f.at < 6 * HOUR) return R(false, 'Esse amigo já visitou há pouco. Tente mais tarde.', 'curious', 'alert');
     if (pet.sleeping) return R(false, 'Pingo está dormindo. Receba a visita depois.', 'sleep', 'alert');
     pet.happy = clamp(pet.happy + 20, 0, 100); pet.stats.visits++;
-    if (f) { f.at = now; f.gen = dna.g; f.form = dna.f; }
-    else { state.friends.push({ id: dna.id, gen: dna.g, form: dna.f, at: now }); if (state.friends.length > 20) state.friends.shift(); }
-    addLog(state, now, 'visit', phrase('visit', { id: dna.id, form: FORMS[dna.f].label, g: dna.g }));
-    return R(true, 'Visita do Pingo #' + dna.id + '!', 'joy', 'win');
+    if (f) { f.at = now; f.gen = dna.g; f.form = dna.f; f.name = dna.n; }
+    else { state.friends.push({ id: dna.id, name: dna.n, gen: dna.g, form: dna.f, at: now }); if (state.friends.length > 20) state.friends.shift(); }
+    addLog(state, now, 'visit', phrase('visit', { id: dna.id, vn: dna.n, form: FORMS[dna.f].label, g: dna.g }));
+    return R(true, 'Visita de ' + dna.n + '!', 'joy', 'win');
+  }
+
+  /** Renomeia o pet (a qualquer momento). */
+  function rename(state, now, raw) {
+    var n = sanitizeName(raw);
+    if (!n) return R(false, 'Use de 1 a 12 letras ou números.', 'curious', 'alert');
+    var pet = state.pet, first = !pet.named, changed = n !== pet.name;
+    pet.name = n; pet.named = true;
+    if (changed || first) addLog(state, now, 'name', phrase('name', { n: n }));
+    return R(true, first ? 'Prazer, ' + n + '!' : 'Agora é ' + n + '.', 'joy', 'win');
   }
 
   function lastLog(state) { return state.log.length ? state.log[state.log.length - 1] : null; }
@@ -501,7 +568,7 @@
   }
 
   /* ---------------- Validação de arquivo ---------------- */
-  var LOG_KINDS = ['birth', 'evolve', 'sleep', 'wake', 'poop', 'sick', 'tantrum', 'mistake', 'meal', 'snack', 'clean', 'heal', 'pill', 'discipline', 'game', 'end', 'gen', 'load', 'save', 'pet', 'visit', 'shake', 'sound', 'weather', 'battery', 'light'];
+  var LOG_KINDS = ['birth', 'evolve', 'sleep', 'wake', 'poop', 'sick', 'tantrum', 'mistake', 'meal', 'snack', 'clean', 'heal', 'pill', 'discipline', 'game', 'end', 'gen', 'load', 'save', 'pet', 'visit', 'shake', 'sound', 'weather', 'battery', 'light', 'name', 'blanket', 'walk'];
   var CAUSES = ['age', 'sick', 'neglect'];
 
   /** Constrói um estado limpo a partir de dados não confiáveis. Lança Error com mensagem em PT-BR se inválido. */
@@ -518,6 +585,7 @@
     if (!stage) throw new Error('Estágio do pet inválido.');
     var pet = newPet(now, 1);
     pet.stage = stage;
+    pet.name = sanitizeName(p.name) || 'Pingo'; pet.named = bool(p.named, false) && !!sanitizeName(p.name);
     pet.id = typeof p.id === 'string' && /^[a-z0-9]{4,12}$/.test(p.id) ? p.id : pet.id;
     pet.gen = Math.round(num(p.gen, 1, 9999, 1));
     pet.bornAt = num(p.bornAt, 0, now + DAY, now);
@@ -528,6 +596,8 @@
     pet.sick = bool(p.sick, false); pet.pills = Math.round(num(p.pills, 0, 5, pet.sick ? 2 : 0));
     pet.poops = Math.round(num(p.poops, 0, 4, 0));
     pet.poopTimer = p.poopTimer == null ? null : num(p.poopTimer, 0, 1000, null);
+    pet.comfort = num(p.comfort, 0, 100, 100); pet.blanket = bool(p.blanket, false);
+    pet.walkNeed = num(p.walkNeed, 0, 100, 100); pet.lastWalkAt = num(p.lastWalkAt, 0, now + DAY, 0);
     pet.sleeping = bool(p.sleeping, false); pet.lightOn = bool(p.lightOn, true); pet.stayAwake = bool(p.stayAwake, false);
     pet.tantrum = bool(p.tantrum, false); pet.tantrumSince = num(p.tantrumSince, 0, now + DAY, now);
     pet.form = FORMS[p.form] ? p.form : 'comum';
@@ -565,7 +635,7 @@
     }
     if (Array.isArray(s.friends)) s.friends.slice(-20).forEach(function (f) {
       if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !/^[a-z0-9]{4,12}$/.test(f.id)) return;
-      out.friends.push({ id: f.id, gen: Math.round(num(f.gen, 1, 9999, 1)), form: FORMS[f.form] ? f.form : 'comum', at: num(f.at, 0, now + DAY, 0) });
+      out.friends.push({ id: f.id, name: sanitizeName(f.name) || 'Pingo', gen: Math.round(num(f.gen, 1, 9999, 1)), form: FORMS[f.form] ? f.form : 'comum', at: num(f.at, 0, now + DAY, 0) });
     });
     var sv = s.save && typeof s.save === 'object' ? s.save : {};
     out.save = {
@@ -591,8 +661,8 @@
     defaultState: defaultState, newPet: newPet, advance: advance, getCalls: getCalls,
     feed: feed, clean: clean, medicine: medicine, discipline: discipline,
     toggleLight: toggleLight, toggleSleep: toggleSleep, canPlay: canPlay, playResult: playResult,
-    hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
-    makeDna: makeDna, validateDna: validateDna, visit: visit, lastLog: lastLog, daySummary: daySummary, phrase: phrase, sanitize: sanitize, addLog: addLog,
+    blanket: blanket, walk: walk, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
+    rename: rename, sanitizeName: sanitizeName, makeDna: makeDna, validateDna: validateDna, visit: visit, lastLog: lastLog, daySummary: daySummary, phrase: phrase, sanitize: sanitize, addLog: addLog,
     isNight: isNight, localDate: localDate, fmtAge: fmtAge, fmtWeight: fmtWeight, idealWeight: idealWeight
   };
 });
