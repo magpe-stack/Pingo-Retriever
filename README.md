@@ -67,6 +67,15 @@ O humor agora vem do estado real do Pingo, sem sorteio. Cada emoção tem uma ca
 - Calor ou frio lá fora (sensor de clima ligado) aparecem só quando não há nada mais importante.
 - Depois de uma reação rápida (carinho, comida), ele volta à emoção da causa atual.
 
+## Novidades da v1.2 (etapa 3) — menus de ações
+A barra de baixo ficou com 5 botões que abrem gavetas temáticas (um ponto vermelho avisa quando há algo urgente dentro):
+- **Alimentar:** Refeição, Lanche, Água, Petisco de treino.
+- **Cuidados:** Limpar cocô, Banho, Remédio, Veterinário, Escovar.
+- **Empatia:** Carinho, Cobertor, Música, Colo, Conversar.
+- **Diversão:** Pega-Bola, Passear (a "Busca do Retriever" chega na etapa 5).
+- **Rotina:** Dormir/Acordar, Luz, Disciplinar, Nome e carteirinha.
+Cada ação nova tem efeito próprio e um tempo de espera, para não ser repetida sem parar. Música dá alegria acordado e vira cantiga de ninar se ele dorme com a luz apagada. Banho tira um pouco de conforto, então não vale esquecer o cobertor. O veterinário cura a doença na hora, mas só pode ser chamado a cada 30 min.
+
 ## Novidades da v1.1
 **Tela única:** o app usa `100dvh` e nunca rola (vertical ou horizontal), de 320x568 a 1920x1080, em retrato e paisagem. Status, diário, álbum, compartilhar e ajustes ficam no menu ☰ (gavetas que abrem sobre a tela).
 

@@ -321,9 +321,13 @@
     });
 
     // Ações
-    $$('.act').forEach(function (b) {
+    $$('.act[data-call]').forEach(function (b) {
       var c = b.dataset.call;
       b.classList.toggle('needed', !!(c && p.calls[c] && !p.ended));
+    });
+    $$('.act.cat').forEach(function (b) {
+      var grid = document.querySelector('.drawer-grid[data-cat="' + b.dataset.menu + '"]');
+      b.classList.toggle('needed', !!(grid && grid.querySelector('.act.needed')));
     });
     var lb = $('.act[data-act="light"]'); lb.setAttribute('aria-pressed', String(p.lightOn));
     $('#lightLabel').textContent = p.lightOn ? 'Luz acesa' : 'Luz apagada';
@@ -353,6 +357,16 @@
     else if (res.emotion === 'anger') setAnim('shake', 1400);
   }
 
+  var ACT_TITLES = { feed: 'Alimentar', care: 'Cuidados', love: 'Empatia', fun: 'Diversão', routine: 'Rotina' };
+  function openActs(cat, opener) {
+    var d = $('#dlgActs');
+    $$('.drawer-grid').forEach(function (g) { g.hidden = g.dataset.cat !== cat; });
+    $('#tActs').textContent = ACT_TITLES[cat] || 'Ações';
+    $$('dialog[open]').forEach(function (x) { if (x !== d) x.close(); });
+    if (!d.open) d.showModal();
+  }
+  function closeActs() { var d = $('#dlgActs'); if (d.open) d.close(); }
+
   function doAction(act) {
     A.unlock();
     tick();
@@ -365,8 +379,21 @@
       case 'discipline': res = E.discipline(state, now); break;
       case 'light': res = E.toggleLight(state, now); break;
       case 'sleep': res = E.toggleSleep(state, now); break;
-      case 'play': startGame(); return;
+      case 'bath': res = E.bath(state, now); break;
+      case 'water': res = E.water(state, now); break;
+      case 'treat': res = E.treat(state, now); break;
+      case 'vet': res = E.vet(state, now); break;
+      case 'brush': res = E.brush(state, now); break;
+      case 'blanket': res = E.blanket(state, now); break;
+      case 'walk': res = E.walk(state, now); break;
+      case 'music': res = E.music(state, now); break;
+      case 'hug': res = E.hug(state, now); break;
+      case 'talk': res = E.talk(state, now); break;
+      case 'pet': res = E.stroke(state, now); if (res.ok) spawnHearts(); break;
+      case 'name': closeActs(); openDialog('dlgCard'); return;
+      case 'play': closeActs(); startGame(); return;
     }
+    closeActs();
     if (res) react(res);
     persist(); render(); refreshMood(true);
   }
@@ -868,7 +895,8 @@
     buildThemeGrid(); applyTheme(); updateNet(); updateAlbumCount();
 
     // Eventos de UI
-    $$('.act').forEach(function (b) { b.addEventListener('click', function () { doAction(b.dataset.act); }); });
+    $$('.act[data-act]').forEach(function (b) { b.addEventListener('click', function () { doAction(b.dataset.act); }); });
+    $$('.act.cat').forEach(function (b) { b.addEventListener('click', function () { openActs(b.dataset.menu, b); }); });
     $$('[data-open]').forEach(function (b) { b.addEventListener('click', function () { openDialog(b.dataset.open); }); });
     $$('dialog.sheet').forEach(function (d) {
       d.addEventListener('click', function (e) { if (e.target === d && d.id !== 'dlgConfirm') d.close(); });
@@ -1183,7 +1211,7 @@
   }
 
   // Ponto de inspeção para testes/depuração (somente leitura de estado).
-  window.__pingo = { get lastCode() { return lastCode; }, get state() { return state; }, get settings() { return settings; }, tick: tick, render: render, failed: failed, showGroup: showGroup, prefetchAll: prefetchAll };
+  window.__pingo = { get lastCode() { return lastCode; }, get mood() { return curMood; }, get state() { return state; }, get settings() { return settings; }, tick: tick, render: render, failed: failed, showGroup: showGroup, prefetchAll: prefetchAll };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

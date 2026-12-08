@@ -72,6 +72,16 @@
     end_neglect: ['{n} ficou sem cuidados e foi embora.'],
     blanket: ['Foi coberto e se aninhou.', '{n} ganhou um cobertor quentinho.'],
     walk: ['Passeou pela vizinhança, farejando tudo.', '{n} puxou a guia, feliz da vida.', 'Passeio na rua: muitos cheiros novos.'],
+    water: ['Bebeu água fresquinha.', '{n} matou a sede.'],
+    treat: ['Aprendeu um truque por um petisco.', '{n} sentou direitinho e ganhou petisco.'],
+    bath: ['Tomou banho e ficou cheiroso.', '{n} saiu do banho sacudindo a água.', 'Banho tomado: pelo brilhando.'],
+    vet_cure: ['Foi ao veterinário e saiu curado.', 'Consulta no veterinário: o tratamento funcionou.'],
+    vet_check: ['Check-up no veterinário: tudo certo.', 'Foi pesado e examinado pelo veterinário.'],
+    brush: ['Foi escovado e ficou macio.', '{n} adorou a escovação.'],
+    music: ['Ouviu uma música e balançou o rabo.', '{n} ficou ouvindo uma melodia.'],
+    lullaby: ['Adormeceu mais fundo com a cantiga de ninar.'],
+    hug: ['Ganhou colo e se aconchegou.', '{n} ficou quietinho no colo.'],
+    talk: ['Conversaram um pouco e {n} ficou atento.', '{n} inclinou a cabeça ouvindo o tutor.'],
     name: ['Agora atende por {n}.', 'O tutor escolheu o nome: {n}.', 'Registrado na carteirinha como {n}.'],
     gen: ['Um novo ovo apareceu — Geração {g}.', 'Geração {g} começou com um ovo novo.'],
     pet: ['Ganhou carinho e fechou os olhinhos.', 'Derreteu com o carinho.', 'Pediu mais cafuné.'],
@@ -111,7 +121,7 @@
       hunger: 80, happy: 80, energy: 90, hygiene: 100, health: 100, discipline: 50,
       weight: 0, sick: false, pills: 0, poops: 0, poopTimer: null,
       sleeping: false, lightOn: true, stayAwake: false,
-      comfort: 100, blanket: false, grudgeUntil: 0, walkNeed: 100, lastWalkAt: 0,
+      comfort: 100, blanket: false, grudgeUntil: 0, cd: {}, walkNeed: 100, lastWalkAt: 0,
       tantrum: false, tantrumSince: 0,
       form: 'comum', careAcc: 0, careDt: 0, mistakesSinceEvo: 0, careMistakes: 0,
       calls: {}, ended: null,
@@ -480,6 +490,109 @@
     return M('curious', 'calm', '', 1);
   }
 
+  /* Tempo de espera por ação (evita repetir sem parar). Devolve resultado de recusa ou null. */
+  function onCd(pet, key, now, msg) {
+    if (pet.cd && pet.cd[key] > now) return R(false, msg, 'curious', 'alert');
+    return null;
+  }
+  function setCd(pet, key, now, ms) { if (!pet.cd) pet.cd = {}; pet.cd[key] = now + ms; }
+  function awakeOnly(pet) {
+    var b = blocked(pet); if (b) return b;
+    if (pet.sleeping) return R(false, 'Shhh… ' + pet.name + ' está dormindo.', 'sleep', 'alert');
+    return null;
+  }
+
+  function water(state, now) {
+    var pet = state.pet, b = awakeOnly(pet); if (b) return b;
+    var c = onCd(pet, 'water', now, 'Acabou de beber água.'); if (c) return c;
+    setCd(pet, 'water', now, 4 * MIN);
+    pet.hunger = clamp(pet.hunger + 6, 0, 100); pet.happy = clamp(pet.happy + 3, 0, 100); pet.health = clamp(pet.health + 1, 0, 100);
+    addLog(state, now, 'water', phrase('water', { n: pet.name }));
+    return R(true, 'Glub glub! Água fresca.', 'joy', 'eat');
+  }
+
+  function treat(state, now) {
+    var pet = state.pet, b = awakeOnly(pet); if (b) return b;
+    if (pet.hunger >= 95) return R(false, 'Está de barriga cheia.', 'curious', 'alert');
+    var c = onCd(pet, 'treat', now, 'Espere um pouco para o próximo petisco.'); if (c) return c;
+    setCd(pet, 'treat', now, 3 * MIN);
+    pet.discipline = clamp(pet.discipline + 6, 0, 100); pet.happy = clamp(pet.happy + 8, 0, 100);
+    pet.hunger = clamp(pet.hunger + 8, 0, 100); pet.weight *= 1.01;
+    addLog(state, now, 'treat', phrase('treat', { n: pet.name }));
+    return R(true, 'Sentou e ganhou o petisco!', 'fun', 'eat');
+  }
+
+  function bath(state, now) {
+    var pet = state.pet, b = awakeOnly(pet); if (b) return b;
+    if (pet.hygiene >= 90 && pet.poops === 0) return R(false, 'Já está limpinho, sem banho agora.', 'joy', 'alert');
+    var c = onCd(pet, 'bath', now, 'Acabou de tomar banho.'); if (c) return c;
+    setCd(pet, 'bath', now, 5 * MIN);
+    var dirty = pet.hygiene < 50;
+    pet.hygiene = 100; pet.comfort = clamp(pet.comfort - 20, 0, 100);
+    pet.happy = clamp(pet.happy + (dirty ? 8 : -2), 0, 100); pet.stats.cleans++;
+    addLog(state, now, 'bath', phrase('bath', { n: pet.name }));
+    return R(true, 'Banho tomado! Cheirinho bom.', dirty ? 'joy' : 'surprise', 'clean');
+  }
+
+  function vet(state, now) {
+    var pet = state.pet, b = awakeOnly(pet); if (b) return b;
+    var c = onCd(pet, 'vet', now, 'A consulta acabou de acontecer.'); if (c) return c;
+    setCd(pet, 'vet', now, 30 * MIN);
+    pet.happy = clamp(pet.happy - 5, 0, 100);
+    if (pet.sick) {
+      pet.sick = false; pet.pills = 0; pet.health = clamp(pet.health + 20, 0, 100);
+      addLog(state, now, 'vet', phrase('vet_cure', { n: pet.name }));
+      return R(true, 'O veterinário curou!', 'joy', 'heal');
+    }
+    pet.health = clamp(pet.health + 8, 0, 100);
+    addLog(state, now, 'vet', phrase('vet_check', { n: pet.name }));
+    return R(true, 'Check-up feito: tudo certo.', 'fear', 'heal');
+  }
+
+  function brush(state, now) {
+    var pet = state.pet, b = awakeOnly(pet); if (b) return b;
+    var c = onCd(pet, 'brush', now, 'Já está bem penteado.'); if (c) return c;
+    setCd(pet, 'brush', now, 90 * 1000);
+    pet.happy = clamp(pet.happy + 8, 0, 100); pet.hygiene = clamp(pet.hygiene + 6, 0, 100);
+    if (pet.stats.pets % 3 === 0) addLog(state, now, 'brush', phrase('brush', { n: pet.name }));
+    pet.stats.pets++;
+    return R(true, 'Pelo macio e brilhante.', 'joy', 'pet');
+  }
+
+  function music(state, now) {
+    var pet = state.pet, b = blocked(pet); if (b) return b;
+    var c = onCd(pet, 'music', now, 'A música ainda está tocando na cabeça dele.'); if (c) return c;
+    setCd(pet, 'music', now, 60 * 1000);
+    if (pet.sleeping) {
+      if (pet.lightOn) return R(false, 'Com a luz acesa ele não relaxa.', 'anger', 'alert');
+      pet.energy = clamp(pet.energy + 6, 0, 100);
+      addLog(state, now, 'music', phrase('lullaby', { n: pet.name }));
+      return R(true, 'Cantiga de ninar…', 'sleep', 'sleep');
+    }
+    pet.happy = clamp(pet.happy + 6, 0, 100);
+    addLog(state, now, 'music', phrase('music', { n: pet.name }));
+    return R(true, 'Que melodia boa!', 'fun', 'win');
+  }
+
+  function hug(state, now) {
+    var pet = state.pet, b = awakeOnly(pet); if (b) return b;
+    var c = onCd(pet, 'hug', now, 'Já ganhou colo agora há pouco.'); if (c) return c;
+    setCd(pet, 'hug', now, 60 * 1000);
+    pet.happy = clamp(pet.happy + 8, 0, 100); pet.comfort = clamp(pet.comfort + 20, 0, 100);
+    addLog(state, now, 'hug', phrase('hug', { n: pet.name }));
+    return R(true, 'Colinho quentinho.', 'joy', 'pet');
+  }
+
+  function talk(state, now) {
+    var pet = state.pet, b = awakeOnly(pet); if (b) return b;
+    var c = onCd(pet, 'talk', now, 'Ele ainda está pensando no que ouviu.'); if (c) return c;
+    setCd(pet, 'talk', now, 45 * 1000);
+    pet.happy = clamp(pet.happy + 4, 0, 100); pet.discipline = clamp(pet.discipline + 2, 0, 100);
+    if (pet.stats.pets % 3 === 1) addLog(state, now, 'talk', phrase('talk', { n: pet.name }));
+    pet.stats.pets++;
+    return R(true, pet.name + ' escuta com atenção.', 'curious', 'click');
+  }
+
   /** Cobertor: só faz sentido com o pet dormindo ou com frio. */
   function blanket(state, now) {
     var pet = state.pet, b = blocked(pet); if (b) return b;
@@ -605,7 +718,7 @@
   }
 
   /* ---------------- Validação de arquivo ---------------- */
-  var LOG_KINDS = ['birth', 'evolve', 'sleep', 'wake', 'poop', 'sick', 'tantrum', 'mistake', 'meal', 'snack', 'clean', 'heal', 'pill', 'discipline', 'game', 'end', 'gen', 'load', 'save', 'pet', 'visit', 'shake', 'sound', 'weather', 'battery', 'light', 'name', 'blanket', 'walk'];
+  var LOG_KINDS = ['birth', 'evolve', 'sleep', 'wake', 'poop', 'sick', 'tantrum', 'mistake', 'meal', 'snack', 'clean', 'heal', 'pill', 'discipline', 'game', 'end', 'gen', 'load', 'save', 'pet', 'visit', 'shake', 'sound', 'weather', 'battery', 'light', 'name', 'blanket', 'walk', 'water', 'treat', 'bath', 'vet', 'brush', 'music', 'hug', 'talk'];
   var CAUSES = ['age', 'sick', 'neglect'];
 
   /** Constrói um estado limpo a partir de dados não confiáveis. Lança Error com mensagem em PT-BR se inválido. */
@@ -634,6 +747,10 @@
     pet.poops = Math.round(num(p.poops, 0, 4, 0));
     pet.poopTimer = p.poopTimer == null ? null : num(p.poopTimer, 0, 1000, null);
     pet.comfort = num(p.comfort, 0, 100, 100); pet.blanket = bool(p.blanket, false);
+    pet.cd = {};
+    if (p.cd && typeof p.cd === 'object' && !Array.isArray(p.cd)) Object.keys(p.cd).slice(0, 20).forEach(function (k) {
+      if (/^[a-z]{2,12}$/.test(k)) pet.cd[k] = num(p.cd[k], 0, now + DAY, 0);
+    });
     pet.grudgeUntil = num(p.grudgeUntil, 0, now + DAY, 0); pet.walkNeed = num(p.walkNeed, 0, 100, 100); pet.lastWalkAt = num(p.lastWalkAt, 0, now + DAY, 0);
     pet.sleeping = bool(p.sleeping, false); pet.lightOn = bool(p.lightOn, true); pet.stayAwake = bool(p.stayAwake, false);
     pet.tantrum = bool(p.tantrum, false); pet.tantrumSince = num(p.tantrumSince, 0, now + DAY, now);
@@ -698,7 +815,7 @@
     defaultState: defaultState, newPet: newPet, advance: advance, getCalls: getCalls,
     feed: feed, clean: clean, medicine: medicine, discipline: discipline,
     toggleLight: toggleLight, toggleSleep: toggleSleep, canPlay: canPlay, playResult: playResult,
-    blanket: blanket, walk: walk, mood: mood, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
+    blanket: blanket, walk: walk, mood: mood, water: water, treat: treat, bath: bath, vet: vet, brush: brush, music: music, hug: hug, talk: talk, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
     rename: rename, sanitizeName: sanitizeName, makeDna: makeDna, validateDna: validateDna, visit: visit, lastLog: lastLog, daySummary: daySummary, phrase: phrase, sanitize: sanitize, addLog: addLog,
     isNight: isNight, localDate: localDate, fmtAge: fmtAge, fmtWeight: fmtWeight, idealWeight: idealWeight
   };

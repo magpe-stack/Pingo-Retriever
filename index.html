@@ -106,14 +106,11 @@
     </section>
 
     <section class="actions" aria-label="Ações">
-      <button type="button" class="act" data-act="meal" data-call="hunger"><span class="ico" aria-hidden="true">🍖</span><span>Refeição</span></button>
-      <button type="button" class="act" data-act="snack"><span class="ico" aria-hidden="true">🍪</span><span>Lanche</span></button>
-      <button type="button" class="act" data-act="play" data-call="happy"><span class="ico" aria-hidden="true">🎾</span><span>Brincar</span></button>
-      <button type="button" class="act" data-act="clean" data-call="dirty"><span class="ico" aria-hidden="true">🧼</span><span>Limpar</span></button>
-      <button type="button" class="act" data-act="light" data-call="light" aria-pressed="true"><span class="ico" aria-hidden="true">💡</span><span id="lightLabel">Luz</span></button>
-      <button type="button" class="act" data-act="sleep" data-call="sleepy"><span class="ico" aria-hidden="true">😴</span><span id="sleepLabel">Dormir</span></button>
-      <button type="button" class="act" data-act="medicine" data-call="sick"><span class="ico" aria-hidden="true">💊</span><span>Remédio</span></button>
-      <button type="button" class="act" data-act="discipline" data-call="tantrum"><span class="ico" aria-hidden="true">🗣️</span><span>Disciplinar</span></button>
+      <button type="button" class="act cat" data-menu="feed"><span class="ico" aria-hidden="true">🍖</span><span>Alimentar</span></button>
+      <button type="button" class="act cat" data-menu="care"><span class="ico" aria-hidden="true">🧼</span><span>Cuidados</span></button>
+      <button type="button" class="act cat" data-menu="love"><span class="ico" aria-hidden="true">💗</span><span>Empatia</span></button>
+      <button type="button" class="act cat" data-menu="fun"><span class="ico" aria-hidden="true">🎾</span><span>Diversão</span></button>
+      <button type="button" class="act cat" data-menu="routine"><span class="ico" aria-hidden="true">🌙</span><span>Rotina</span></button>
     </section>
 
     
@@ -135,6 +132,43 @@
       <button type="button" class="tab" data-open="dlgShare">🔗 Compartilhar <small>DNA · visitas · backup</small></button>
       <button type="button" class="tab" data-open="dlgSettings">⚙️ Ajustes <small>temas · sensores</small></button>
       <button type="button" class="tab" data-open="dlgAbout">ℹ️ Sobre <small>links · licenças</small></button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Menus de ações -->
+<dialog id="dlgActs" class="sheet small" aria-labelledby="tActs">
+  <div class="sheet-head"><h2 id="tActs">Ações</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body">
+    <div class="drawer-grid" data-cat="feed" hidden>
+      <button type="button" class="act" data-act="meal" data-call="hunger"><span class="ico" aria-hidden="true">🍖</span><span>Refeição</span></button>
+      <button type="button" class="act" data-act="snack"><span class="ico" aria-hidden="true">🍪</span><span>Lanche</span></button>
+      <button type="button" class="act" data-act="water"><span class="ico" aria-hidden="true">💧</span><span>Água</span></button>
+      <button type="button" class="act" data-act="treat"><span class="ico" aria-hidden="true">🦴</span><span>Petisco de treino</span></button>
+    </div>
+    <div class="drawer-grid" data-cat="care" hidden>
+      <button type="button" class="act" data-act="clean" data-call="dirty"><span class="ico" aria-hidden="true">🧼</span><span>Limpar cocô</span></button>
+      <button type="button" class="act" data-act="bath"><span class="ico" aria-hidden="true">🛁</span><span>Banho</span></button>
+      <button type="button" class="act" data-act="medicine" data-call="sick"><span class="ico" aria-hidden="true">💊</span><span>Remédio</span></button>
+      <button type="button" class="act" data-act="vet" data-call="sick"><span class="ico" aria-hidden="true">🩺</span><span>Veterinário</span></button>
+      <button type="button" class="act" data-act="brush"><span class="ico" aria-hidden="true">🪮</span><span>Escovar</span></button>
+    </div>
+    <div class="drawer-grid" data-cat="love" hidden>
+      <button type="button" class="act" data-act="pet"><span class="ico" aria-hidden="true">🤚</span><span>Carinho</span></button>
+      <button type="button" class="act" data-act="blanket" data-call="cold"><span class="ico" aria-hidden="true">🛏️</span><span>Cobertor</span></button>
+      <button type="button" class="act" data-act="music"><span class="ico" aria-hidden="true">🎵</span><span>Música</span></button>
+      <button type="button" class="act" data-act="hug"><span class="ico" aria-hidden="true">🤗</span><span>Colo</span></button>
+      <button type="button" class="act" data-act="talk"><span class="ico" aria-hidden="true">💬</span><span>Conversar</span></button>
+    </div>
+    <div class="drawer-grid" data-cat="fun" hidden>
+      <button type="button" class="act" data-act="play" data-call="happy"><span class="ico" aria-hidden="true">🎾</span><span>Pega-Bola</span></button>
+      <button type="button" class="act" data-act="walk" data-call="walk"><span class="ico" aria-hidden="true">🦮</span><span>Passear</span></button>
+    </div>
+    <div class="drawer-grid" data-cat="routine" hidden>
+      <button type="button" class="act" data-act="sleep" data-call="sleepy"><span class="ico" aria-hidden="true">😴</span><span id="sleepLabel">Dormir</span></button>
+      <button type="button" class="act" data-act="light" data-call="light" aria-pressed="true"><span class="ico" aria-hidden="true">💡</span><span id="lightLabel">Luz</span></button>
+      <button type="button" class="act" data-act="discipline" data-call="tantrum"><span class="ico" aria-hidden="true">🗣️</span><span>Disciplinar</span></button>
+      <button type="button" class="act" data-act="name"><span class="ico" aria-hidden="true">🪪</span><span>Nome e carteirinha</span></button>
     </div>
   </div>
 </dialog>
