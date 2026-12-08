@@ -1,2 +1,73 @@
-# Pingo-Retriever
-Jogo estilo Tamagoshi
+# Pingo Retriever 🐶 — Tamagotchi PWA
+
+HTML + CSS + JavaScript puro, sem dependências. Funciona offline depois do primeiro carregamento.
+
+## Estrutura
+```
+index.html  manifest.json  sw.js  _headers
+css/   themes.css (8 temas x claro/escuro)  styles.css
+js/    catalog.js (108 emojis por emoção)  engine.js (regras do jogo, sem DOM)
+       audio.js (Web Audio)  qr.js (gerador de QR)  sensors.js (clima, movimento, bateria, luz, microfone)
+       social.js (DNA, link, Web Share, leitura de QR)  app.js (interface, save/open, PWA)
+icons/ assets/ (107 .webp, nomes normalizados: emoji_uXXXX_2d.webp)
+```
+Para montar `assets/` a partir dos seus zips: `python3 tools/montar_assets.py 1.zip 2.zip 3.zip`.
+
+Observação: `emoji_u1f61c_2d.webp` (😜) não veio nos zips. O app usa o emoji Unicode no lugar; se você colocar o arquivo em `assets/`, ele passa a ser usado automaticamente. Arquivos como `emoji_u1f601_2d (1).webp` foram renomeados sem o " (1)".
+
+## Testar localmente
+```
+cd pingo
+python3 -m http.server 8080      # ou: npx serve .
+```
+Abra http://localhost:8080 no Chrome (localhost conta como contexto seguro para o Service Worker). No celular Android: use HTTPS (publicação) ou `chrome://inspect` com redirecionamento de porta.
+Teste offline: DevTools > Application > Service Workers > Offline, ou modo avião.
+
+## Publicar
+Qualquer hospedagem estática com **HTTPS**: Netlify, Cloudflare Pages, GitHub Pages, Firebase Hosting. Envie a pasta inteira. O arquivo `_headers` (Netlify/Cloudflare) deixa `sw.js`, `index.html` e `manifest.json` sem cache e os `assets/` com cache longo.
+Para lançar uma atualização: altere `VERSION` em `sw.js` (e `APP_VERSION` em `js/app.js`). Quem já usa verá o aviso "Nova versão — Atualizar".
+
+## Como funciona (resumo honesto)
+- **Tempo real:** o estado guarda `lastTick`; ao abrir, o motor simula o tempo decorrido (passos de 1 min) para fome, diversão, energia, higiene, saúde, idade e evolução. Proteção: numa única ausência menor que 24 h o pet não morre (saúde fica em 5 no mínimo).
+- **Dia/noite:** pelo relógio local. 22h–7h o Pingo dorme; apague a luz para descansar melhor.
+- **Notificações:** só aparecem com o app aberto em segundo plano. Sem servidor, nenhum navegador acorda um app fechado.
+- **Emojis offline:** os ~54 MB não vão no pré-cache. São baixados aos poucos (2 por vez) após o primeiro carregamento, exceto com Economia de dados ou rede celular (botão manual em Ajustes). Sem cache, o Pingo usa o emoji Unicode.
+- **prefers-reduced-motion:** usa só o primeiro quadro do .webp e desliga as animações CSS.
+
+## Salvar / Abrir
+- Progresso é salvo automaticamente no `localStorage` a cada 10 s e ao sair.
+- **Salvar** gera `pingo-retriever-AAAA-MM-DD.json`. O app registra data, hora e revisão do último salvamento do dia.
+  - Chrome desktop: o 1º "Salvar" do dia abre o seletor; os seguintes **substituem o mesmo arquivo** (File System Access API).
+  - Chrome Android / outros: o navegador só permite *baixar*; o nome é o mesmo, mas o Chrome pode renomear para "(1)". Fique com o mais recente (maior revisão).
+- **Abrir** valida o JSON (app, versão, tipos e limites de cada campo) e pede confirmação antes de substituir o pet. O tempo fica parado enquanto o arquivo esteve fechado.
+
+## Reset seguro
+Ajustes > Resetar pet: 2 confirmações; a 2ª libera o botão só após 3 s. Álbum de emoções e ajustes são mantidos.
+
+## Novidades da v1.1
+**Tela única:** o app usa `100dvh` e nunca rola (vertical ou horizontal), de 320x568 a 1920x1080, em retrato e paisagem. Status, diário, álbum, compartilhar e ajustes ficam no menu ☰ (gavetas que abrem sobre a tela).
+
+**Tema Original** agora é cinza e azul: fundo `#E5E9F0`, painel `#D8DEE9`, destaque `#3B82F6`, apoio `#93C5FD`, texto `#1E293B` e secundário `#475569`. Botões preenchidos usam um azul um pouco mais escuro (`--accent-fill`) para o texto branco ter contraste de 4,9:1.
+
+**Compartilhar (☰ > Compartilhar):**
+- *DNA do Pingo*: link `#dna=...` e QR Code (gerado no próprio app). Quem abrir o link ou ler o QR recebe uma visita (+20 de diversão; mesmo amigo só a cada 6 h; não vale para o próprio DNA nem para ovo ou pet dormindo).
+- *Ler QR*: câmera + `BarcodeDetector` (Chrome Android). Onde não existir, o app avisa e oferece colar o código ou usar a câmera do celular.
+- *Compartilhar*: Web Share quando houver (senão o botão fica desativado; "Copiar link" sempre funciona). O backup completo (`.json`) pode ser enviado como arquivo ou baixado.
+- Para visitar outro aparelho o app precisa estar publicado em HTTPS (em `localhost` o link só abre no mesmo computador).
+
+**Sensores (Ajustes > Sensores e contexto), todos opcionais:**
+| Recurso | API | Efeito real |
+|---|---|---|
+| Clima e temperatura | Geolocalização + Open-Meteo, com cache de 3 h (usa até 12 h offline) | Chip 🌡️, carinhas de calor/frio, nota no diário |
+| Movimento | `devicemotion` / `deviceorientation` | Sacudir deixa o Pingo tonto (-2 diversão); inclinar o aparelho o faz andar |
+| Bateria | `getBattery` | Chip 🔋; bateria ≤ 15% dá sono e nota no diário |
+| Luz ambiente | `AmbientLightSensor` (no Chrome exige ativar um flag) | Escuro e Pingo dormindo com luz acesa: apaga a luz |
+| Som ambiente | `getUserMedia` + AnalyserNode | Susto em barulho súbito; música/ambiente animado por 20 s dá +2 de diversão; barulho forte por 10 s dá -2. Áudio analisado só no aparelho, nunca gravado nem enviado; pausa com o app em segundo plano |
+
+Sem suporte ou com a permissão negada, o recurso fica desligado com uma mensagem clara. Só a consulta de clima usa a internet (coordenadas arredondadas a ~11 km).
+
+**Carinho:** arraste o dedo/mouse sobre o Pingo (ou foque nele e aperte Enter): +3 de diversão, corações e vibração em pulsos.
+
+**Diário procedural:** cada evento tem várias frases curtas; a última anotação aparece sob a tela e o diário mostra o resumo do dia.
+
+Atualização: troque `VERSION` em `sw.js` e `APP_VERSION` em `js/app.js` (já em 1.1.0). Quem usa a v1.0 vê o aviso "Atualizar". Saves da v1.0 abrem normalmente.

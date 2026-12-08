@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="original" data-scheme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pingo Retriever</title>
+<meta name="description" content="Pingo Retriever: um Tamagotchi moderno que funciona offline. Cuide do seu filhote!">
+<meta name="theme-color" content="#E5E9F0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pingo">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/themes.css">
+<link rel="stylesheet" href="css/styles.css">
+<script>
+/* Aplica tema/modo salvos antes da primeira pintura (evita "piscar"). */
+(function () {
+  var NATIVE = { original: 'light', noturno: 'dark', papel: 'light', aquarela: 'light', neon: 'dark', cafe: 'light', oceano: 'dark', por: 'light' };
+  var theme = 'original', mode = 'system';
+  try {
+    var s = JSON.parse(localStorage.getItem('pingo-retriever:settings:v1') || '{}');
+    if (NATIVE[s.theme]) theme = s.theme;
+    if (['system', 'light', 'dark', 'native'].indexOf(s.mode) >= 0) mode = s.mode;
+  } catch (e) {}
+  var scheme = mode === 'light' || mode === 'dark' ? mode : mode === 'native' ? NATIVE[theme]
+    : (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  var r = document.documentElement; r.dataset.theme = theme; r.dataset.scheme = scheme;
+})();
+</script>
+</head>
+<body>
+<noscript><p style="padding:1rem;font-family:sans-serif">O Pingo Retriever precisa de JavaScript para funcionar.</p></noscript>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1 class="brand-name">Pingo<span class="long"> Retriever</span></h1>
+      <span class="gen" id="genBadge">Geração 1</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="btnMute" aria-label="Silenciar sons" aria-pressed="false"><span aria-hidden="true">🔊</span></button>
+      <button type="button" class="icon-btn" id="btnScheme" aria-label="Alternar entre tema claro e escuro"><span aria-hidden="true">🌓</span></button>
+      <button type="button" class="icon-btn" id="btnFull" aria-label="Entrar em tela cheia" aria-pressed="false"><span aria-hidden="true">⛶</span></button>
+      <button type="button" class="icon-btn" id="btnMenu" aria-label="Abrir menu: status, diário, álbum, compartilhar e ajustes" data-open="dlgMenu"><span aria-hidden="true">☰</span></button>
+    </div>
+  </header>
+
+  <div class="statusline" role="status">
+    <span class="chip" id="netChip">● Online</span>
+    <span class="chip" id="saveChip" title="Último salvamento automático">💾 —</span>
+    <span class="chip" id="cacheChip" hidden></span>
+    <span class="chip" id="battChip" hidden></span>
+    <span class="chip" id="tempChip" hidden></span>
+    <span class="chip live" id="micChip" hidden title="Microfone ativo: som analisado só no aparelho" aria-label="Microfone ativo">🎙️</span>
+  </div>
+
+  <main class="main">
+    <section class="device" aria-label="Tela do Pingo">
+      <div class="screen" id="screen" data-daypart="day">
+        <div class="sky" aria-hidden="true"><span id="skyIcon">☀️</span></div>
+        <div class="alerts" id="alerts" aria-label="Chamados do Pingo"></div>
+        <div class="stage" id="stage">
+          <div class="pet" id="pet" role="img" aria-label="Pingo Retriever" tabindex="0">
+            <img id="petImg" class="pet-img" alt="" width="256" height="256" decoding="async" hidden>
+            <span id="petFallback" class="pet-fallback" aria-hidden="true" hidden></span>
+            <button type="button" id="egg" class="egg" aria-label="Tocar no ovo para ajudar a chocar" hidden><span aria-hidden="true">🥚</span></button>
+          </div>
+          <div class="poops" id="poops" aria-hidden="true"></div>
+        </div>
+        <div class="bubble" id="bubble" hidden></div>
+        <div class="hearts" id="hearts" aria-hidden="true"></div>
+        <div class="dark-overlay" aria-hidden="true"></div>
+        <div class="zzz" aria-hidden="true">z<span>z</span><span>z</span></div>
+
+        <div class="game" id="game" hidden>
+          <div class="game-hud">
+            <span id="gameScore">0</span>
+            <span id="gameTime" role="timer" aria-live="off">20</span>
+            <button type="button" class="mini-btn" id="gameQuit">Sair</button>
+          </div>
+          <div class="game-field" id="gameField" aria-label="Campo do Pega-Bola"></div>
+          <div class="game-result" id="gameResult" hidden></div>
+        </div>
+
+        <div class="endcard" id="endcard" hidden>
+          <p id="endText"></p>
+          <button type="button" class="btn primary" id="btnNewGen">🥚 Novo ovo</button>
+        </div>
+      </div>
+      <div class="info-row">
+        <span id="stageLabel">—</span>
+        <span id="weightLabel">—</span>
+      </div>
+      <div class="ticker" id="ticker" aria-label="Última anotação do diário"></div>
+    </section>
+
+    <section class="stats" aria-label="Necessidades do Pingo">
+      <div class="meter" data-stat="hunger" title="Fome"><div class="meter-top"><span aria-hidden="true">🍖</span><span class="m-name">Fome</span><b id="v-hunger">0</b></div><div class="bar" role="meter" aria-label="Saciedade" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+      <div class="meter" data-stat="happy" title="Diversão"><div class="meter-top"><span aria-hidden="true">🎾</span><span class="m-name">Diversão</span><b id="v-happy">0</b></div><div class="bar" role="meter" aria-label="Diversão" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+      <div class="meter" data-stat="energy" title="Energia"><div class="meter-top"><span aria-hidden="true">⚡</span><span class="m-name">Energia</span><b id="v-energy">0</b></div><div class="bar" role="meter" aria-label="Energia" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+      <div class="meter" data-stat="hygiene" title="Higiene"><div class="meter-top"><span aria-hidden="true">🫧</span><span class="m-name">Higiene</span><b id="v-hygiene">0</b></div><div class="bar" role="meter" aria-label="Higiene" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+      <div class="meter" data-stat="health" title="Saúde"><div class="meter-top"><span aria-hidden="true">❤️</span><span class="m-name">Saúde</span><b id="v-health">0</b></div><div class="bar" role="meter" aria-label="Saúde" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+      <div class="meter" data-stat="discipline" title="Disciplina"><div class="meter-top"><span aria-hidden="true">📏</span><span class="m-name">Disciplina</span><b id="v-discipline">0</b></div><div class="bar" role="meter" aria-label="Disciplina" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+    </section>
+
+    <section class="actions" aria-label="Ações">
+      <button type="button" class="act" data-act="meal" data-call="hunger"><span class="ico" aria-hidden="true">🍖</span><span>Refeição</span></button>
+      <button type="button" class="act" data-act="snack"><span class="ico" aria-hidden="true">🍪</span><span>Lanche</span></button>
+      <button type="button" class="act" data-act="play" data-call="happy"><span class="ico" aria-hidden="true">🎾</span><span>Brincar</span></button>
+      <button type="button" class="act" data-act="clean" data-call="dirty"><span class="ico" aria-hidden="true">🧼</span><span>Limpar</span></button>
+      <button type="button" class="act" data-act="light" data-call="light" aria-pressed="true"><span class="ico" aria-hidden="true">💡</span><span id="lightLabel">Luz</span></button>
+      <button type="button" class="act" data-act="sleep" data-call="sleepy"><span class="ico" aria-hidden="true">😴</span><span id="sleepLabel">Dormir</span></button>
+      <button type="button" class="act" data-act="medicine" data-call="sick"><span class="ico" aria-hidden="true">💊</span><span>Remédio</span></button>
+      <button type="button" class="act" data-act="discipline" data-call="tantrum"><span class="ico" aria-hidden="true">🗣️</span><span>Disciplinar</span></button>
+    </section>
+
+    
+  </main>
+</div>
+
+<div class="sr-only" id="live" aria-live="polite" aria-atomic="true"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- Menu -->
+<dialog id="dlgMenu" class="sheet small" aria-labelledby="tMenu">
+  <div class="sheet-head"><h2 id="tMenu">Menu</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body">
+    <div class="menu-grid">
+      <button type="button" class="tab" data-open="dlgStatus">📋 Status</button>
+      <button type="button" class="tab" data-open="dlgDiary">📖 Diário</button>
+      <button type="button" class="tab" data-open="dlgAlbum">🖼️ Álbum <small id="albumCount"></small></button>
+      <button type="button" class="tab" data-open="dlgShare">🔗 Compartilhar <small>DNA · visitas · backup</small></button>
+      <button type="button" class="tab" data-open="dlgSettings">⚙️ Ajustes <small>temas · sensores</small></button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Compartilhar / Visitas / DNA -->
+<dialog id="dlgShare" class="sheet" aria-labelledby="tShare">
+  <div class="sheet-head"><h2 id="tShare">Compartilhar e visitas</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body">
+    <h3>DNA do seu Pingo</h3>
+    <div class="qr-box"><canvas id="qrCanvas" width="10" height="10" role="img" aria-label="QR Code do DNA do Pingo"></canvas></div>
+    <p class="hint" id="dnaInfo"></p>
+    <div class="row">
+      <button type="button" class="btn primary" id="btnShareDna">📤 Compartilhar</button>
+      <button type="button" class="btn" id="btnCopyDna">📋 Copiar link</button>
+    </div>
+    <p class="hint">Quem abrir o link ou ler o QR recebe uma visita do seu Pingo. Tudo vai no próprio link: nenhum servidor guarda dados.</p>
+
+    <h3>Receber uma visita</h3>
+    <div class="row">
+      <button type="button" class="btn" id="btnScan">📷 Ler QR Code</button>
+    </div>
+    <video id="scanVideo" class="scan-video" playsinline muted hidden></video>
+    <input type="text" class="field" id="dnaInput" placeholder="Cole aqui o link ou código do DNA" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link ou código de DNA">
+    <button type="button" class="btn" id="btnReceive">🐾 Receber visita</button>
+    <p class="hint" id="scanNote"></p>
+
+    <h3>Backup</h3>
+    <button type="button" class="btn" id="btnShareBackup">💾 Compartilhar backup (arquivo)</button>
+    <p class="hint" id="backupNote"></p>
+
+    <h3>Visitas recentes</h3>
+    <div id="friendList"></div>
+  </div>
+</dialog>
+
+<!-- Status -->
+<dialog id="dlgStatus" class="sheet" aria-labelledby="tStatus">
+  <div class="sheet-head"><h2 id="tStatus">Status</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body"><dl class="kv" id="statusList"></dl><h3>Gerações anteriores</h3><ul class="plain" id="historyList"></ul></div>
+</dialog>
+
+<!-- Diário -->
+<dialog id="dlgDiary" class="sheet" aria-labelledby="tDiary">
+  <div class="sheet-head"><h2 id="tDiary">Diário do Pingo</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body"><p class="summary" id="diarySummary"></p><ol class="diary" id="diaryList"></ol></div>
+</dialog>
+
+<!-- Álbum -->
+<dialog id="dlgAlbum" class="sheet" aria-labelledby="tAlbum">
+  <div class="sheet-head"><h2 id="tAlbum">Álbum de emoções</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body">
+    <p class="hint" id="albumHint"></p>
+    <div id="albumGroups"></div>
+  </div>
+</dialog>
+
+<!-- Ajustes -->
+<dialog id="dlgSettings" class="sheet" aria-labelledby="tSettings">
+  <div class="sheet-head"><h2 id="tSettings">Ajustes</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body">
+    <h3>Tema</h3>
+    <div class="themes" id="themeGrid" role="radiogroup" aria-label="Tema visual"></div>
+
+    <h3>Modo</h3>
+    <div class="seg" id="modeSeg" role="radiogroup" aria-label="Modo claro ou escuro">
+      <button type="button" role="radio" data-mode="system">Sistema</button>
+      <button type="button" role="radio" data-mode="light">Claro</button>
+      <button type="button" role="radio" data-mode="dark">Escuro</button>
+      <button type="button" role="radio" data-mode="native">Do tema</button>
+    </div>
+    <p class="hint">“Do tema” usa exatamente a paleta original do tema escolhido.</p>
+
+    <h3>Som e toque</h3>
+    <label class="switch"><input type="checkbox" id="optMute"><span>Modo silencioso</span></label>
+    <label class="switch"><input type="checkbox" id="optVibrate"><span>Vibração <small id="vibNote"></small></span></label>
+
+    <h3>Sensores e contexto</h3>
+    <p class="hint">Tudo é opcional e fica só no seu aparelho. Se o navegador não tiver o sensor ou você negar a permissão, o recurso simplesmente fica desligado.</p>
+    <div class="sens"><label class="switch"><input type="checkbox" id="sWeather"><span>Clima e temperatura locais</span></label><p class="hint" id="nWeather"></p></div>
+    <div class="sens"><label class="switch"><input type="checkbox" id="sMotion"><span>Movimento (acelerômetro e giroscópio)</span></label><p class="hint" id="nMotion"></p></div>
+    <div class="sens"><label class="switch"><input type="checkbox" id="sBattery"><span>Nível de bateria</span></label><p class="hint" id="nBattery"></p></div>
+    <div class="sens"><label class="switch"><input type="checkbox" id="sLight"><span>Luz ambiente</span></label><p class="hint" id="nLight"></p></div>
+    <div class="sens"><label class="switch"><input type="checkbox" id="sMic"><span>Som ambiente (microfone)</span></label><p class="hint" id="nMic"></p></div>
+
+    <h3>Avisos</h3>
+    <button type="button" class="btn" id="btnNotify">🔔 Ativar notificações</button>
+    <p class="hint" id="notifyNote"></p>
+
+    <h3>Salvar e abrir</h3>
+    <div class="row">
+      <button type="button" class="btn primary" id="btnSave">💾 Salvar</button>
+      <button type="button" class="btn" id="btnOpen">📂 Abrir</button>
+      <input type="file" id="fileOpen" accept=".json,application/json" hidden>
+    </div>
+    <p class="hint" id="saveNote"></p>
+    <p class="hint">O progresso também é salvo automaticamente neste aparelho. O arquivo serve de backup ou para levar o Pingo para outro aparelho.</p>
+
+    <h3>Aplicativo</h3>
+    <button type="button" class="btn" id="btnInstall">⬇️ Instalar app</button>
+    <p class="hint" id="installNote"></p>
+    <label class="switch"><input type="checkbox" id="optPrefetch"><span>Baixar todos os emojis para uso offline <small>(≈ 54 MB, uma vez)</small></span></label>
+    <button type="button" class="btn" id="btnPrefetch">📦 Baixar emojis agora</button>
+    <p class="hint" id="cacheNote"></p>
+
+    <h3>Zona de perigo</h3>
+    <button type="button" class="btn danger" id="btnReset">🗑️ Resetar pet…</button>
+    <p class="hint">Pingo Retriever · v<span id="appVersion"></span> · <span id="storageNote"></span></p>
+  </div>
+</dialog>
+
+<!-- Confirmação genérica -->
+<dialog id="dlgConfirm" class="sheet small" aria-labelledby="cTitle">
+  <div class="sheet-head"><h2 id="cTitle">Confirmar</h2></div>
+  <div class="sheet-body">
+    <p id="cText"></p>
+    <div class="row"><button type="button" class="btn" id="cCancel">Cancelar</button><button type="button" class="btn danger" id="cOk">Confirmar</button></div>
+  </div>
+</dialog>
+
+<script src="js/catalog.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/sensors.js"></script>
+<script src="js/social.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
