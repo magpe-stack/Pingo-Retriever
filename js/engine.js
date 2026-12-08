@@ -111,7 +111,7 @@
       hunger: 80, happy: 80, energy: 90, hygiene: 100, health: 100, discipline: 50,
       weight: 0, sick: false, pills: 0, poops: 0, poopTimer: null,
       sleeping: false, lightOn: true, stayAwake: false,
-      comfort: 100, blanket: false, walkNeed: 100, lastWalkAt: 0,
+      comfort: 100, blanket: false, grudgeUntil: 0, walkNeed: 100, lastWalkAt: 0,
       tantrum: false, tantrumSince: 0,
       form: 'comum', careAcc: 0, careDt: 0, mistakesSinceEvo: 0, careMistakes: 0,
       calls: {}, ended: null,
@@ -398,9 +398,10 @@
       addLog(state, now, 'discipline', phrase('discipline_ok'));
       return R(true, 'Aprendeu a lição.', 'sad', 'click');
     }
-    pet.happy = clamp(pet.happy - 6, 0, 100);
+    pet.happy = clamp(pet.happy - 8, 0, 100);
+    pet.grudgeUntil = now + 3 * MIN;
     addLog(state, now, 'discipline', phrase('discipline_bad'));
-    return R(false, 'Sem motivo! Ficou chateado.', 'sad', 'alert');
+    return R(false, 'Sem motivo! Ficou bravo.', 'anger', 'alert');
   }
 
   function toggleLight(state, now) {
@@ -441,6 +442,42 @@
     pet.weight *= 0.98; pet.stats.games++; if (win) pet.stats.wins++;
     addLog(state, now, 'game', phrase(win ? 'game_win' : 'game_lose', { n: score }) + flavor(now));
     return R(true, win ? 'Vitória! ' + score + ' bolinhas!' : score + ' bolinhas. Quase!', win ? 'joy' : 'sad', win ? 'win' : 'lose');
+  }
+
+  /**
+   * Humor persistente, derivado do estado real (sem sorteio). Devolve { g: grupo de emoção, cause, text, level, key }.
+   * level 3 = situação que se impõe (dormir, doença, birra, fim); 2 = necessidade ou incômodo; 1 = humor de base.
+   * ctx: { env: 'hot'|'cold'|null, prev: grupo anterior (histerese do humor de base) }.
+   */
+  function mood(state, now, ctx) {
+    ctx = ctx || {};
+    var pet = state.pet, n = pet.name, c = pet.calls || {};
+    function M(g, cause, text, level) { return { g: g, cause: cause, text: text, level: level, key: g + ':' + cause }; }
+    if (pet.ended) return pet.ended.cause === 'age' ? M('joy', 'end_age', '', 3) : M('sad', 'end', '', 3);
+    if (pet.stage === 'egg') return M('curious', 'egg', '', 1);
+    if (pet.sleeping) {
+      if (pet.lightOn) return M('anger', 'light_on', 'A luz acesa atrapalha meu sono!', 3);
+      if (pet.comfort < 30) return M('cold', 'cold_sleep', 'Brrr… sem cobertor eu congelo.', 3);
+      if (pet.sick) return M('sleep', 'sick_sleep', '', 3);
+      return M('sleep', 'sleeping', '', 3);
+    }
+    if (pet.sick) return M('fear', 'sick', n + ' não está bem…', 3);
+    if (pet.tantrum) return M('anger', 'tantrum', n + ' está de birra!', 3);
+    if (pet.grudgeUntil > now) return M('anger', 'unjust', 'Fui castigado sem motivo!', 3);
+    var night = isNight(now);
+    if (!pet.lightOn && pet.energy >= 45) return M('fear', 'dark', night ? 'Está escuro e eu não estou com sono…' : 'Apaguei a luz? Está escuro demais!', 2);
+    if (pet.comfort < 30) return M('cold', 'cold', 'Estou com frio!', 2);
+    if (pet.hunger < 20) return M('hunger', 'hunger', 'Estou com fome!', 2);
+    if (pet.energy < 20 || (night && pet.energy < 55)) return M('sleep', 'sleepy', night ? 'Já é hora de dormir…' : 'Estou cansado…', 2);
+    if (c.dirty) return M('sad', 'dirty', 'Preciso de uma limpeza.', 2);
+    if (c.walk) return M('sad', 'walk', 'Quero passear!', 2);
+    if (pet.happy < 20) return M('sad', 'bored', 'Estou entediado…', 2);
+    if (ctx.env === 'cold' && pet.comfort < 70) return M('cold', 'cold_env', 'Está frio lá fora.', 1);
+    if (ctx.env === 'hot') return M('hot', 'hot_env', 'Que calor!', 1);
+    var h = pet.happy, prev = ctx.prev;
+    if (h >= (prev === 'joy' ? 52 : 62)) return M('joy', 'happy', '', 1);
+    if (h < (prev === 'sad' ? 42 : 33)) return M('sad', 'low', '', 1);
+    return M('curious', 'calm', '', 1);
   }
 
   /** Cobertor: só faz sentido com o pet dormindo ou com frio. */
@@ -597,7 +634,7 @@
     pet.poops = Math.round(num(p.poops, 0, 4, 0));
     pet.poopTimer = p.poopTimer == null ? null : num(p.poopTimer, 0, 1000, null);
     pet.comfort = num(p.comfort, 0, 100, 100); pet.blanket = bool(p.blanket, false);
-    pet.walkNeed = num(p.walkNeed, 0, 100, 100); pet.lastWalkAt = num(p.lastWalkAt, 0, now + DAY, 0);
+    pet.grudgeUntil = num(p.grudgeUntil, 0, now + DAY, 0); pet.walkNeed = num(p.walkNeed, 0, 100, 100); pet.lastWalkAt = num(p.lastWalkAt, 0, now + DAY, 0);
     pet.sleeping = bool(p.sleeping, false); pet.lightOn = bool(p.lightOn, true); pet.stayAwake = bool(p.stayAwake, false);
     pet.tantrum = bool(p.tantrum, false); pet.tantrumSince = num(p.tantrumSince, 0, now + DAY, now);
     pet.form = FORMS[p.form] ? p.form : 'comum';
@@ -661,7 +698,7 @@
     defaultState: defaultState, newPet: newPet, advance: advance, getCalls: getCalls,
     feed: feed, clean: clean, medicine: medicine, discipline: discipline,
     toggleLight: toggleLight, toggleSleep: toggleSleep, canPlay: canPlay, playResult: playResult,
-    blanket: blanket, walk: walk, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
+    blanket: blanket, walk: walk, mood: mood, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
     rename: rename, sanitizeName: sanitizeName, makeDna: makeDna, validateDna: validateDna, visit: visit, lastLog: lastLog, daySummary: daySummary, phrase: phrase, sanitize: sanitize, addLog: addLog,
     isNight: isNight, localDate: localDate, fmtAge: fmtAge, fmtWeight: fmtWeight, idealWeight: idealWeight
   };

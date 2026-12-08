@@ -133,7 +133,7 @@
       clearTimeout(bubbleT); bubbleT = setTimeout(function () { b.hidden = true; }, o.ms || 3200);
       $('#live').textContent = msg;
     }
-    if (o.emotion) showGroup(o.emotion, o.ms || 3200);
+    if (o.emotion) { showGroup(o.emotion, o.ms || 3200); curMood.faceAt = 0; } // depois da reação, volta à emoção da causa
   }
   function vibrate(p) {
     if (!settings.vibrate) return;
@@ -214,34 +214,30 @@
     showCode(code);
   }
 
-  /** Categoria de humor derivada do estado real do pet. */
-  function moodCategory() {
-    var p = state.pet;
-    if (p.ended) return p.ended.cause === 'age' ? 'joy' : 'sad';
-    if (p.sleeping) return 'sleep';
-    if (p.sick) return 'fear';
-    if (p.tantrum) return 'anger';
-    var c = p.calls;
-    if (c.hunger) return 'hunger';
-    if (c.dirty) return 'fear';
-    if (c.sleepy) return 'sleep';
-    if (c.happy) return 'sad';
-    return 'idle';
+  /** Humor persistente: vem do estado real (E.mood). Só muda de emoção quando a causa muda. */
+  var curMood = { key: '', since: 0, faceAt: 0, g: null };
+  var MOOD_MIN_MS = 12000, FACE_SWAP_MS = 30000;
+  function currentMood() {
+    return E.mood(state, Date.now(), { env: envCat(), prev: curMood.g });
   }
-  function idleGroup() {
-    var h = state.pet.happy, r = Math.random();
-    if (envCat() === 'hot' && Math.random() < 0.22) return 'hot';
-    if (envCat() === 'cold' && Math.random() < 0.22) return 'cold';
-    if (h >= 60) return r < 0.5 ? 'joy' : r < 0.75 ? 'curious' : 'fun';
-    if (h >= 35) return r < 0.45 ? 'curious' : r < 0.7 ? 'joy' : r < 0.85 ? 'surprise' : 'sad';
-    return r < 0.5 ? 'sad' : r < 0.8 ? 'curious' : 'surprise';
-  }
-  var lastCat = '';
+  function moodCategory() { return currentMood().key; }
   function refreshMood(force) {
-    if (Date.now() < holdUntil && !force) return;
-    var cat = moodCategory();
-    showGroup(cat === 'idle' ? idleGroup() : cat);
-    lastCat = cat;
+    var now = Date.now();
+    if (now < holdUntil && force !== 'hard') return;
+    var m = currentMood();
+    if (state.pet.stage === 'egg') { curMood = { key: m.key, since: now, faceAt: now, g: m.g }; return; }
+    var changed = m.key !== curMood.key;
+    if (changed && !force && curMood.key && m.level < 3 && now - curMood.since < MOOD_MIN_MS) return; // não "pisca" entre emoções
+    if (changed || force && !curMood.key) {
+      var first = !curMood.key;
+      curMood = { key: m.key, since: now, faceAt: now, g: m.g };
+      showGroup(m.g);
+      if (!first && m.text && !game.active) say(m.text, { ms: 3500 });
+    } else if (force === 'hard') {
+      curMood.faceAt = now; showGroup(m.g);
+    } else if (now - curMood.faceAt > FACE_SWAP_MS) {
+      curMood.faceAt = now; showGroup(m.g);      // mesma emoção, outra carinha do mesmo grupo
+    }
   }
 
   function baseAnim() { var p = state.pet; return p.ended ? 'idle' : p.sleeping ? 'sleep' : p.sick ? 'sick' : 'idle'; }
@@ -342,7 +338,7 @@
 
     var ll = E.lastLog(state), tk = ll ? '📖 ' + hhmm(ll.t) + ' · ' + ll.m : '';
     if (tk !== lastTicker) { $('#ticker').textContent = tk; lastTicker = tk; }
-    if (moodCategory() !== lastCat) refreshMood(false);
+    refreshMood(false);
   }
   var lastTicker = '';
 
@@ -457,7 +453,7 @@
         case 'poop': say('Opa! Fiz cocô.', { emotion: 'surprise', ms: 2500 }); break;
         case 'sick': A.play('alert'); say('Não me sinto bem…', { emotion: 'fear', ms: 3500 }); break;
         case 'tantrum': A.play('alert'); vibrate([80, 60, 80]); say('Hmpf! Quero do meu jeito!', { emotion: 'anger', ms: 3500 }); setAnim('shake', 1400); break;
-        case 'end': A.play('lose'); render(); refreshMood(true); break;
+        case 'end': A.play('lose'); render(); refreshMood('hard'); break;
       }
     });
     if (evs.length) persist();
@@ -744,7 +740,7 @@
           if (THEME_BY_ID[res.settings.theme]) settings.theme = res.settings.theme;
           if (MODES.indexOf(res.settings.mode) >= 0) settings.mode = res.settings.mode;
           saveSettings(); applyTheme(); lastPoops = -1; lastAlertKey = ''; bags = {};
-          persist(); render(); refreshMood(true); updateAlbumCount(); updateSaveNote();
+          persist(); render(); refreshMood('hard'); updateAlbumCount(); updateSaveNote();
           $('#dlgSettings').close(); toast('Save carregado!');
         });
     }).catch(function (e) { toast('Não foi possível abrir: ' + e.message, { ms: 7000 }); });
@@ -912,19 +908,19 @@
     });
     window.addEventListener('pagehide', persist);
     window.addEventListener('pageshow', function () { tick(); render(); });
-    reducedQuery.addEventListener && reducedQuery.addEventListener('change', function () { refreshMood(true); });
+    reducedQuery.addEventListener && reducedQuery.addEventListener('change', function () { refreshMood('hard'); });
 
     // Desbloqueia áudio no primeiro toque (política de autoplay do Chrome)
     var unlock = function () { A.unlock(); document.removeEventListener('pointerdown', unlock); };
     document.addEventListener('pointerdown', unlock);
 
     // Primeiro estado: simula o tempo offline e mostra
-    tick(); render(); persist(); refreshMood(true);
+    tick(); render(); persist(); refreshMood('hard');
     setInterval(function () {
       tick(); render();
       if (Date.now() - lastAutosave > 10000) persist();
     }, 1000);
-    setInterval(function () { if (!game.active) refreshMood(false); }, 7000);
+    setInterval(function () { if (!game.active) refreshMood(false); }, 3000);
     walk();
     updateSaveNote(); updateInstallUI();
     startEnabledSensors(); checkHash();
@@ -1187,7 +1183,7 @@
   }
 
   // Ponto de inspeção para testes/depuração (somente leitura de estado).
-  window.__pingo = { get state() { return state; }, get settings() { return settings; }, tick: tick, render: render, failed: failed, showGroup: showGroup, prefetchAll: prefetchAll };
+  window.__pingo = { get lastCode() { return lastCode; }, get state() { return state; }, get settings() { return settings; }, tick: tick, render: render, failed: failed, showGroup: showGroup, prefetchAll: prefetchAll };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

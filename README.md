@@ -59,6 +59,14 @@ Ajustes > Resetar pet: 2 confirmações; a 2ª libera o botão só após 3 s. Á
 - **Novas necessidades:** conforto térmico (cobertor; usa a temperatura real se o sensor de clima estiver ligado) e vontade de passear. As ações para atendê-las chegam com os menus (etapa 3).
 - **Save v2:** saves antigos (v1) abrem normalmente e ganham os campos novos com valores padrão. O nome vai no DNA e nas visitas.
 
+## Novidades da v1.2 (etapa 2) — emoções coerentes
+O humor agora vem do estado real do Pingo, sem sorteio. Cada emoção tem uma causa e só muda quando a causa muda (mínimo de 12 s entre mudanças, exceto situações fortes como dormir, doença ou birra). Dentro da mesma emoção, a carinha pode variar a cada 30 s.
+- Dormindo com a luz acesa: raiva. Luz apagada: sono. Sem cobertor e com frio: emoção de frio.
+- Acordado no escuro, com energia: medo do escuro. À noite e cansado: sono.
+- Punição sem motivo: raiva por 3 min (e a felicidade cai). Birra, doença, fome, sujeira, tédio e vontade de passear têm cada um a sua emoção.
+- Calor ou frio lá fora (sensor de clima ligado) aparecem só quando não há nada mais importante.
+- Depois de uma reação rápida (carinho, comida), ele volta à emoção da causa atual.
+
 ## Novidades da v1.1
 **Tela única:** o app usa `100dvh` e nunca rola (vertical ou horizontal), de 320x568 a 1920x1080, em retrato e paisagem. Status, diário, álbum, compartilhar e ajustes ficam no menu ☰ (gavetas que abrem sobre a tela).
 
