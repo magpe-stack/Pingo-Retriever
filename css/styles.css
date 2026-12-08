@@ -74,6 +74,51 @@ body { height: 100vh; height: 100dvh; }
 .screen[data-daypart="dusk"] { background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 80%, var(--accent)), color-mix(in srgb, var(--panel) 65%, var(--accent))); }
 .screen[data-daypart="night"] { background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 80%, var(--ink)), color-mix(in srgb, var(--panel) 55%, var(--ink))); }
 .sky { position: absolute; top: 10px; left: 12px; font-size: 1.5rem; z-index: 2; opacity: .9; }
+/* ---------- Cenários (fundos que mudam com a atividade) ---------- */
+.scene { position: absolute; inset: 0; z-index: 0; overflow: hidden; transition: opacity .2s ease; --wall: color-mix(in srgb, var(--panel) 86%, var(--accent)); --floor: color-mix(in srgb, var(--ink) 16%, var(--panel)); --grass: color-mix(in srgb, #4fae5a 60%, var(--panel)); --skyc: color-mix(in srgb, #8ec9f0 55%, var(--panel)); --line: color-mix(in srgb, var(--ink) 22%, transparent); }
+.scene.fade { opacity: 0; }
+.scene i { position: absolute; display: block; }
+.scene .rain { position: absolute; inset: 0; opacity: 0; pointer-events: none; background-image: linear-gradient(105deg, transparent 46%, color-mix(in srgb, var(--ink) 35%, transparent) 50%, transparent 54%); background-size: 14px 26px; }
+.screen[data-daypart="night"] .scene { filter: brightness(.72) saturate(.85); }
+.screen[data-daypart="dusk"] .scene { filter: sepia(.2) saturate(1.1) brightness(.95); }
+/* sala / quarto */
+.scene[data-scene="room"] { background: linear-gradient(180deg, var(--wall) 0 72%, var(--floor) 72%); }
+.scene[data-scene="room"] .p1 { top: 12%; right: 12%; width: 22%; aspect-ratio: 1; background: var(--skyc); border: 4px solid var(--ink); border-radius: 8px; box-shadow: inset 0 0 0 3px var(--wall), inset 50% 0 0 -48% var(--ink); }
+.scene[data-scene="room"] .p2 { left: 8%; bottom: 14%; width: 22%; height: 11%; background: color-mix(in srgb, var(--accent) 55%, var(--panel)); border: 3px solid var(--ink); border-radius: 40% 40% 12% 12%; }
+/* caminha à noite */
+.scene[data-scene="bedroom"] { background: linear-gradient(180deg, color-mix(in srgb, var(--ink) 55%, var(--panel)) 0 70%, color-mix(in srgb, var(--ink) 70%, var(--panel)) 70%); }
+.scene[data-scene="bedroom"] .p1 { top: 10%; right: 12%; width: 18%; aspect-ratio: 1; border-radius: 50%; background: #f4efc4; box-shadow: 0 0 22px 6px rgba(244, 239, 196, .45); }
+.scene[data-scene="bedroom"] .p2 { left: 50%; bottom: 8%; width: 64%; height: 22%; transform: translateX(-50%); background: color-mix(in srgb, var(--accent) 60%, var(--panel)); border: 3px solid var(--ink); border-radius: 50% 50% 18% 18% / 70% 70% 18% 18%; }
+.scene[data-scene="bedroom"] .p3 { top: 20%; left: 14%; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 30px 16px #fff, 64px -6px #fff, 100px 24px #fff, 140px 4px #fff; opacity: .8; }
+/* cozinha */
+.scene[data-scene="kitchen"] { background: repeating-linear-gradient(90deg, transparent 0 24px, var(--line) 24px 26px), linear-gradient(180deg, color-mix(in srgb, var(--panel) 90%, #f2c14e) 0 68%, var(--floor) 68%); }
+.scene[data-scene="kitchen"] .p1 { left: 0; right: 0; top: 56%; height: 14%; background: color-mix(in srgb, var(--ink) 30%, var(--panel)); border-block: 3px solid var(--ink); }
+.scene[data-scene="kitchen"] .p2 { left: 14%; top: 14%; width: 26%; height: 16%; background: color-mix(in srgb, var(--accent) 35%, var(--panel)); border: 3px solid var(--ink); border-radius: 6px; }
+.scene[data-scene="kitchen"] .p3 { right: 16%; bottom: 10%; width: 20%; height: 9%; background: var(--accent); border: 3px solid var(--ink); border-radius: 4px 4px 50% 50%; }
+/* banheiro */
+.scene[data-scene="bathroom"] { background: repeating-linear-gradient(0deg, transparent 0 26px, var(--line) 26px 28px), repeating-linear-gradient(90deg, transparent 0 26px, var(--line) 26px 28px), linear-gradient(180deg, color-mix(in srgb, var(--panel) 86%, #9fd8e8) 0 74%, var(--floor) 74%); }
+.scene[data-scene="bathroom"] .p1 { left: 50%; bottom: 8%; width: 74%; height: 24%; transform: translateX(-50%); background: color-mix(in srgb, var(--panel) 92%, #fff); border: 4px solid var(--ink); border-radius: 12px 12px 40% 40%; }
+.scene[data-scene="bathroom"] .p2 { right: 14%; top: 14%; width: 14%; aspect-ratio: 1; border-radius: 50%; background: var(--skyc); border: 4px solid var(--ink); }
+.scene[data-scene="bathroom"] .p3 { left: 18%; bottom: 28%; width: 8px; height: 8px; border-radius: 50%; background: #fff; border: 1px solid var(--ink); box-shadow: 22px -14px #fff, 40px 4px #fff, 70px -22px #fff; }
+/* quintal / parque */
+.scene[data-scene="yard"] { background: linear-gradient(180deg, var(--skyc) 0 62%, var(--grass) 62%); }
+.scene[data-scene="yard"] .p1 { right: 10%; top: 24%; width: 24%; height: 44%; background: radial-gradient(circle at 50% 36%, color-mix(in srgb, #2e8b3d 70%, var(--panel)) 0 52%, transparent 53%), linear-gradient(90deg, transparent 42%, #7a5230 42% 58%, transparent 58%) bottom / 100% 48% no-repeat; }
+.scene[data-scene="yard"] .p2 { left: 0; right: 0; top: 56%; height: 12%; background: repeating-linear-gradient(90deg, #d9b98a 0 10px, transparent 10px 18px); border-block: 3px solid color-mix(in srgb, var(--ink) 55%, #7a5230); }
+.scene[data-scene="yard"] .p3 { left: 12%; top: 12%; width: 22%; height: 10%; border-radius: 20px; background: #fff; opacity: .85; box-shadow: 26px 8px 0 -2px #fff; }
+/* rua de passeio */
+.scene[data-scene="street"] { background: linear-gradient(180deg, var(--skyc) 0 52%, color-mix(in srgb, var(--ink) 36%, var(--panel)) 52% 82%, var(--grass) 82%); }
+.scene[data-scene="street"] .p1 { left: 0; right: 0; top: 30%; height: 22%; background: linear-gradient(90deg, color-mix(in srgb, #e9967a 60%, var(--panel)) 0 18%, transparent 18% 22%, color-mix(in srgb, #8fbc8f 60%, var(--panel)) 22% 44%, transparent 44% 48%, color-mix(in srgb, #87a8d9 60%, var(--panel)) 48% 74%, transparent 74% 78%, color-mix(in srgb, #e6c76a 60%, var(--panel)) 78%); border-bottom: 3px solid var(--ink); }
+.scene[data-scene="street"] .p2 { left: 0; right: 0; top: 66%; height: 4px; background: repeating-linear-gradient(90deg, #f5f1d0 0 28px, transparent 28px 52px); }
+.scene[data-scene="street"] .p3 { left: 6%; top: 8%; width: 20%; height: 9%; border-radius: 20px; background: #fff; opacity: .85; }
+/* clínica veterinária */
+.scene[data-scene="clinic"] { background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 92%, #fff) 0 72%, color-mix(in srgb, var(--ink) 12%, var(--panel)) 72%); }
+.scene[data-scene="clinic"] .p1 { left: 50%; top: 10%; width: 16%; aspect-ratio: 1; transform: translateX(-50%); background: linear-gradient(#d93a3a, #d93a3a) center / 100% 32% no-repeat, linear-gradient(#d93a3a, #d93a3a) center / 32% 100% no-repeat; border: 3px solid var(--ink); background-color: #fff; border-radius: 8px; }
+.scene[data-scene="clinic"] .p2 { left: 50%; bottom: 8%; width: 70%; height: 16%; transform: translateX(-50%); background: color-mix(in srgb, #9fd8e8 40%, var(--panel)); border: 3px solid var(--ink); border-radius: 8px; }
+/* chuva: só nos cenários externos */
+.screen.raining .scene[data-scene="yard"] .rain, .screen.raining .scene[data-scene="street"] .rain { opacity: .5; animation: rainfall .5s linear infinite; }
+.screen.raining .scene[data-scene="yard"], .screen.raining .scene[data-scene="street"] { filter: brightness(.82) saturate(.8); }
+@keyframes rainfall { to { background-position: -14px 26px; } }
+@media (prefers-reduced-motion: reduce) { .scene { transition: none; } .scene .rain { animation: none !important; } }
 .alerts { position: absolute; top: 8px; right: 10px; display: flex; gap: 4px; z-index: 5; flex-wrap: wrap; justify-content: flex-end; max-width: 60%; }
 .alert-ico {
   min-width: 34px; height: 34px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center;

@@ -76,6 +76,15 @@ A barra de baixo ficou com 5 botões que abrem gavetas temáticas (um ponto verm
 - **Rotina:** Dormir/Acordar, Luz, Disciplinar, Nome e carteirinha.
 Cada ação nova tem efeito próprio e um tempo de espera, para não ser repetida sem parar. Música dá alegria acordado e vira cantiga de ninar se ele dorme com a luz apagada. Banho tira um pouco de conforto, então não vale esquecer o cobertor. O veterinário cura a doença na hora, mas só pode ser chamado a cada 30 min.
 
+## Novidades da v1.2 (etapa 4) — cenários
+O fundo da tela muda conforme o que o Pingo está fazendo, só com CSS (sem imagens extras, funciona offline e segue o tema claro/escuro):
+- **Quarto/sala:** padrão. **Caminha com lua e estrelas:** enquanto ele dorme.
+- **Cozinha:** refeição, lanche, água e petisco. **Banheiro:** banho, limpeza e escovação.
+- **Clínica:** veterinário e remédio. **Rua:** passeio. **Quintal:** durante o Pega-Bola.
+- Depois de ~15 s de uma ação, o cenário volta ao quarto. Dormir sempre leva à caminha.
+- **Chuva:** com o sensor de clima ligado e chovendo, aparece nos cenários de fora (quintal e rua). O dia, o entardecer e a noite escurecem ou esquentam o cenário.
+- Com "reduzir movimento" ligado, a troca é imediata e a chuva não anima.
+
 ## Novidades da v1.1
 **Tela única:** o app usa `100dvh` e nunca rola (vertical ou horizontal), de 320x568 a 1920x1080, em retrato e paisagem. Status, diário, álbum, compartilhar e ajustes ficam no menu ☰ (gavetas que abrem sobre a tela).
 

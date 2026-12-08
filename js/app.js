@@ -240,6 +240,29 @@
     }
   }
 
+  /* ---------------- Cenários ---------------- */
+  var SCENE_BY_ACT = { meal: 'kitchen', snack: 'kitchen', water: 'kitchen', treat: 'kitchen', clean: 'bathroom', bath: 'bathroom', brush: 'bathroom',
+    vet: 'clinic', medicine: 'clinic', walk: 'street', play: 'yard' };
+  var sceneHold = { name: null, until: 0 }, curScene = '', sceneT = 0;
+  function holdScene(act, ms) { var n = SCENE_BY_ACT[act]; if (n) { sceneHold = { name: n, until: Date.now() + (ms || 15000) }; } }
+  function sceneName() {
+    var p = state.pet;
+    if (p.ended || p.stage === 'egg') return 'room';
+    if (p.sleeping) return 'bedroom';
+    if (game.active) return 'yard';
+    if (sceneHold.name && Date.now() < sceneHold.until) return sceneHold.name;
+    return 'room';
+  }
+  function applyScene() {
+    var n = sceneName(), sc = $('#scene');
+    refs.screen.classList.toggle('raining', envCat() === 'rain');
+    if (n === curScene) return;
+    var first = !curScene; curScene = n;
+    if (first || reduced()) { sc.dataset.scene = n; return; }
+    sc.classList.add('fade'); clearTimeout(sceneT);
+    sceneT = setTimeout(function () { sc.dataset.scene = curScene; sc.classList.remove('fade'); }, 200);
+  }
+
   function baseAnim() { var p = state.pet; return p.ended ? 'idle' : p.sleeping ? 'sleep' : p.sick ? 'sick' : 'idle'; }
   function applyAnim() { refs.pet.className = 'pet a-' + (animOverride || baseAnim()); }
   function setAnim(name, ms) {
@@ -274,6 +297,7 @@
     refs.screen.classList.toggle('is-sleeping', !!p.sleeping && !p.ended);
     refs.pet.dataset.form = p.form;
     refs.pet.style.setProperty('--pet-scale', STAGE_SCALE[p.stage] || 1);
+    applyScene();
     refs.egg.hidden = !egg;
     if (egg) { refs.petImg.hidden = true; refs.petFallback.hidden = true; }
     refs.pet.setAttribute('aria-label', egg ? 'Ovo de ' + p.name : 'Pingo Retriever ' + p.name + ', ' + E.STAGE_INFO[p.stage].label.toLowerCase());
@@ -393,6 +417,7 @@
       case 'name': closeActs(); openDialog('dlgCard'); return;
       case 'play': closeActs(); startGame(); return;
     }
+    holdScene(act);
     closeActs();
     if (res) react(res);
     persist(); render(); refreshMood(true);
@@ -1211,7 +1236,7 @@
   }
 
   // Ponto de inspeção para testes/depuração (somente leitura de estado).
-  window.__pingo = { get lastCode() { return lastCode; }, get mood() { return curMood; }, get state() { return state; }, get settings() { return settings; }, tick: tick, render: render, failed: failed, showGroup: showGroup, prefetchAll: prefetchAll };
+  window.__pingo = { get scene() { return curScene; }, get lastCode() { return lastCode; }, get mood() { return curMood; }, get state() { return state; }, get settings() { return settings; }, tick: tick, render: render, failed: failed, showGroup: showGroup, prefetchAll: prefetchAll };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
