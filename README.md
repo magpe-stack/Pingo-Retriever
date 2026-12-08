@@ -85,6 +85,15 @@ O fundo da tela muda conforme o que o Pingo está fazendo, só com CSS (sem imag
 - **Chuva:** com o sensor de clima ligado e chovendo, aparece nos cenários de fora (quintal e rua). O dia, o entardecer e a noite escurecem ou esquentam o cenário.
 - Com "reduzir movimento" ligado, a troca é imediata e a chuva não anima.
 
+## Novidades da v1.2 (etapa 5) — Busca do Retriever
+O jogo oficial da raça: na gaveta **Diversão**, toque em **Busca do Retriever**.
+- São 5 lançamentos, cada um com um objeto (bola, osso, graveto ou brinquedo). Um alvo tracejado aparece no campo.
+- **Arremesso:** arraste para longe do Pingo e solte. A linha pontilhada e a marca mostram onde o objeto vai cair. O Pingo corre, pega e volta com ele.
+- **Teclado:** setas movem o ponto de queda e Enter arremessa.
+- **Pontos por lançamento (até 5):** de 0 a 2 pelo alcance (fraco demais não pontua) e de 0 a 3 pela precisão. Com 13 pontos ou mais, é vitória.
+- Fim do jogo: felicidade sobe conforme os pontos, gasta energia e fome, entra no diário e guarda o melhor placar. O **Pega-Bola** continua na mesma gaveta.
+- Com "reduzir movimento" ligado, as corridas são quase instantâneas.
+
 ## Novidades da v1.1
 **Tela única:** o app usa `100dvh` e nunca rola (vertical ou horizontal), de 320x568 a 1920x1080, em retrato e paisagem. Status, diário, álbum, compartilhar e ajustes ficam no menu ☰ (gavetas que abrem sobre a tela).
 

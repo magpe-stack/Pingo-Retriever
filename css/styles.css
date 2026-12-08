@@ -175,6 +175,20 @@ body { height: 100vh; height: 100dvh; }
   border: 0; background: none; font-size: 2.3rem; line-height: 1; padding: 0; animation: ballin .18s ease-out;
 }
 .ball:active { transform: scale(.85); }
+/* Busca do Retriever */
+.screen.fetching .pet, .screen.fetching .poops { visibility: hidden; }
+.game-field.fetch { touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.fetch-target { position: absolute; width: 0; height: 0; pointer-events: none; }
+.fetch-target::before { content: ''; position: absolute; left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; border: 3px dashed var(--ink); background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.fetch-target::after { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.fetch-aim { position: absolute; height: 0; border-top: 3px dotted var(--ink); transform-origin: 0 0; pointer-events: none; opacity: .8; }
+.fetch-land { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 3px solid var(--ink); background: var(--bg); pointer-events: none; }
+.fetch-runner, .fetch-obj { position: absolute; left: 0; top: 0; font-size: clamp(1.8rem, 9cqw, 3.2rem); line-height: 1; pointer-events: none; will-change: transform; }
+.fetch-obj { font-size: clamp(1.3rem, 6cqw, 2.1rem); }
+.fetch-runner .face { display: block; width: 1em; height: 1em; }
+.fetch-hint, .fetch-pop { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; font-family: var(--mono); font-weight: 700; pointer-events: none; padding: 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 85%, transparent); border: 2px solid var(--ink); font-size: .8rem; max-width: 92%; }
+.fetch-hint { bottom: 4px; }
+.fetch-pop { top: 8px; font-size: 1rem; }
 .game-result { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; font-family: var(--mono); font-size: 1.3rem; font-weight: 700; background: color-mix(in srgb, var(--panel) 86%, transparent); padding: 20px; }
 .endcard { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 12px; align-items: center; justify-content: center; text-align: center; padding: 20px; background: color-mix(in srgb, var(--panel) 90%, transparent); font-family: var(--mono); }
 

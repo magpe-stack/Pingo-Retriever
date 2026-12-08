@@ -67,6 +67,8 @@
     discipline_bad: ['Bronca sem motivo… ficou triste.', 'Levou bronca injusta e ficou chateado.'],
     game_win: ['Pega-Bola: {n} bolinhas, vitória!', 'Ganhou o Pega-Bola com {n} bolinhas!'],
     game_lose: ['Pega-Bola: {n} bolinhas.', 'Perdeu por pouco: {n} bolinhas.'],
+    fetch_win: ['Busca do Retriever: {n} pontos! Trouxe tudo de volta.', '{name} foi buscar e voltou orgulhoso: {n} pontos.'],
+    fetch_lose: ['Busca do Retriever: {n} pontos. Dá para melhorar a mira.', '{name} correu bastante: {n} pontos.'],
     end_age: ['{n} viveu uma vida longa e foi brincar nas estrelas.'],
     end_sick: ['{n} não resistiu à doença.'],
     end_neglect: ['{n} ficou sem cuidados e foi embora.'],
@@ -125,7 +127,7 @@
       tantrum: false, tantrumSince: 0,
       form: 'comum', careAcc: 0, careDt: 0, mistakesSinceEvo: 0, careMistakes: 0,
       calls: {}, ended: null,
-      stats: { meals: 0, snacks: 0, games: 0, wins: 0, pills: 0, cleans: 0, pets: 0, visits: 0, walks: 0, blankets: 0 }
+      stats: { meals: 0, snacks: 0, games: 0, wins: 0, pills: 0, cleans: 0, pets: 0, visits: 0, walks: 0, blankets: 0, fetches: 0, fetchBest: 0 }
     };
   }
 
@@ -490,6 +492,34 @@
     return M('curious', 'calm', '', 1);
   }
 
+  /**
+   * Pontuação de um arremesso da Busca do Retriever.
+   * power: alcance do arremesso (0 a 1); err: distância até o alvo dividida pelo raio do alvo.
+   */
+  function fetchPoints(power, err) {
+    power = clamp(+power || 0, 0, 1); err = Math.max(0, +err || 0);
+    var dist = power < 0.25 ? 0 : power < 0.6 ? 1 : 2;
+    var acc = err <= 0.6 ? 3 : err <= 1 ? 2 : err <= 2 ? 1 : 0;
+    var label = dist === 0 ? 'Fraco demais!' : acc === 3 ? 'Na mosca!' : acc === 2 ? 'Boa!' : acc === 1 ? 'Quase!' : 'Longe do alvo';
+    return { pts: dist + acc, dist: dist, acc: acc, label: label };
+  }
+  var FETCH_ROUNDS = 5, FETCH_TARGET = 13;
+
+  /** Fim da Busca do Retriever (score = soma dos pontos dos lançamentos). */
+  function fetchResult(state, now, score) {
+    var pet = state.pet, b = blocked(pet); if (b) return b;
+    score = Math.round(clamp(+score || 0, 0, FETCH_ROUNDS * 5));
+    var win = score >= FETCH_TARGET, ratio = score / (FETCH_ROUNDS * 5);
+    pet.happy = clamp(pet.happy + 10 + ratio * 30, 0, 100);
+    pet.energy = clamp(pet.energy - 12, 0, 100);
+    pet.hunger = clamp(pet.hunger - 10, 0, 100);
+    pet.weight = Math.max(idealWeight(pet) * 0.8, pet.weight * 0.985);
+    pet.stats.fetches++; pet.stats.games++; if (win) pet.stats.wins++;
+    if (score > pet.stats.fetchBest) pet.stats.fetchBest = score;
+    addLog(state, now, 'fetch', phrase(win ? 'fetch_win' : 'fetch_lose', { n: score, name: pet.name }) + flavor(now));
+    return R(true, win ? 'Missão cumprida! ' + score + ' pontos.' : score + ' pontos. Vamos de novo?', win ? 'joy' : 'fun', win ? 'win' : 'lose');
+  }
+
   /* Tempo de espera por ação (evita repetir sem parar). Devolve resultado de recusa ou null. */
   function onCd(pet, key, now, msg) {
     if (pet.cd && pet.cd[key] > now) return R(false, msg, 'curious', 'alert');
@@ -718,7 +748,7 @@
   }
 
   /* ---------------- Validação de arquivo ---------------- */
-  var LOG_KINDS = ['birth', 'evolve', 'sleep', 'wake', 'poop', 'sick', 'tantrum', 'mistake', 'meal', 'snack', 'clean', 'heal', 'pill', 'discipline', 'game', 'end', 'gen', 'load', 'save', 'pet', 'visit', 'shake', 'sound', 'weather', 'battery', 'light', 'name', 'blanket', 'walk', 'water', 'treat', 'bath', 'vet', 'brush', 'music', 'hug', 'talk'];
+  var LOG_KINDS = ['birth', 'evolve', 'sleep', 'wake', 'poop', 'sick', 'tantrum', 'mistake', 'meal', 'snack', 'clean', 'heal', 'pill', 'discipline', 'game', 'end', 'gen', 'load', 'save', 'pet', 'visit', 'shake', 'sound', 'weather', 'battery', 'light', 'name', 'blanket', 'walk', 'fetch', 'water', 'treat', 'bath', 'vet', 'brush', 'music', 'hug', 'talk'];
   var CAUSES = ['age', 'sick', 'neglect'];
 
   /** Constrói um estado limpo a partir de dados não confiáveis. Lança Error com mensagem em PT-BR se inválido. */
@@ -815,7 +845,7 @@
     defaultState: defaultState, newPet: newPet, advance: advance, getCalls: getCalls,
     feed: feed, clean: clean, medicine: medicine, discipline: discipline,
     toggleLight: toggleLight, toggleSleep: toggleSleep, canPlay: canPlay, playResult: playResult,
-    blanket: blanket, walk: walk, mood: mood, water: water, treat: treat, bath: bath, vet: vet, brush: brush, music: music, hug: hug, talk: talk, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
+    blanket: blanket, walk: walk, mood: mood, fetchPoints: fetchPoints, fetchResult: fetchResult, FETCH_ROUNDS: FETCH_ROUNDS, FETCH_TARGET: FETCH_TARGET, water: water, treat: treat, bath: bath, vet: vet, brush: brush, music: music, hug: hug, talk: talk, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
     rename: rename, sanitizeName: sanitizeName, makeDna: makeDna, validateDna: validateDna, visit: visit, lastLog: lastLog, daySummary: daySummary, phrase: phrase, sanitize: sanitize, addLog: addLog,
     isNight: isNight, localDate: localDate, fmtAge: fmtAge, fmtWeight: fmtWeight, idealWeight: idealWeight
   };

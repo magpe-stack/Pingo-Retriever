@@ -416,6 +416,7 @@
       case 'pet': res = E.stroke(state, now); if (res.ok) spawnHearts(); break;
       case 'name': closeActs(); openDialog('dlgCard'); return;
       case 'play': closeActs(); startGame(); return;
+      case 'fetch': closeActs(); startFetch(); return;
     }
     holdScene(act);
     closeActs();
@@ -424,15 +425,115 @@
   }
 
   /* ---------------- Minijogo: Pega-Bola ---------------- */
-  var game = { active: false, score: 0, endAt: 0, ticker: 0, spawnT: 0, closeT: 0 };
+  var game = { active: false, score: 0, endAt: 0, ticker: 0, spawnT: 0, closeT: 0, mode: 'ball', token: 0, cleanupRound: null };
+
+  var FETCH_OBJS = ['🎾', '🦴', '🪵', '🧸'], FETCH_NAMES = { '🎾': 'a bola', '🦴': 'o osso', '🪵': 'o graveto', '🧸': 'o brinquedo' };
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, reduced() ? Math.min(ms, 30) : ms); }); }
+  function fly(node, from, to, ms, arc) {
+    var dur = reduced() ? 30 : ms;
+    var mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - (arc || 0) };
+    var a = node.animate([{ transform: 'translate(' + from.x + 'px,' + from.y + 'px)' }, { transform: 'translate(' + mid.x + 'px,' + mid.y + 'px)', offset: arc ? 0.5 : 0.5 }, { transform: 'translate(' + to.x + 'px,' + to.y + 'px)' }], { duration: dur, easing: 'ease-in-out', fill: 'forwards' });
+    return a.finished.catch(function () { /* cancelado */ });
+  }
+  function startFetch() {
+    var c = E.canPlay(state.pet);
+    if (!c.ok) { react(c); return; }
+    var token = ++game.token, F = refs.gameField, fw, fh, home;
+    game.active = true; game.mode = 'fetch'; game.score = 0;
+    refs.game.hidden = false; refs.gameResult.hidden = true; F.textContent = ''; F.className = 'game-field fetch';
+    F.setAttribute('aria-label', 'Campo da Busca do Retriever. Arraste para arremessar, ou use as setas e Enter.');
+    refs.screen.classList.add('fetching'); curScene = ''; applyScene();
+    var rounds = E.FETCH_ROUNDS, target = E.FETCH_TARGET;
+    $('#gameScore').textContent = '0 / ' + target; $('#gameTime').textContent = '1/' + rounds;
+    A.play('click'); showGroup('fun', 90000);
+    var src = refs.petImg.hidden ? null : refs.petImg.src, fb = refs.petFallback.textContent;
+    var order = shuffle(FETCH_OBJS); order.push(FETCH_OBJS[Math.floor(Math.random() * FETCH_OBJS.length)]);
+    var hint = el('div', 'fetch-hint', 'Arraste para longe de você para arremessar'); F.appendChild(hint);
+    var runner = el('div', 'fetch-runner'); if (src) { var im = el('img', 'face'); im.src = src; im.alt = ''; runner.appendChild(im); } else runner.textContent = fb || '🐶';
+    F.appendChild(runner);
+    var alive = function () { return game.active && game.token === token; };
+    function measure() { var r = F.getBoundingClientRect(); fw = r.width; fh = r.height; home = { x: fw * 0.5, y: fh * 0.8 }; }
+    function put(n, p, dx, dy) { n.style.transform = 'translate(' + (p.x - dx) + 'px,' + (p.y - dy) + 'px)'; }
+    measure(); put(runner, home, 20, 20);
+    var round = 0;
+    function newRound() {
+      if (!alive()) return;
+      if (round >= rounds) return endFetch();
+      measure();
+      $('#gameTime').textContent = (round + 1) + '/' + rounds;
+      var obj = order[round], rad = Math.max(26, Math.min(fw, fh) * 0.15);
+      var tg = el('div', 'fetch-target'); tg.style.setProperty('--r', rad + 'px');
+      var T = { x: rnd(0.18, 0.82) * fw, y: rnd(0.14, 0.48) * fh }; tg.style.left = T.x + 'px'; tg.style.top = T.y + 'px'; F.appendChild(tg);
+      var o = el('div', 'fetch-obj', obj); put(o, home, 14, 14); F.appendChild(o);
+      hint.textContent = 'Arremesse ' + FETCH_NAMES[obj] + ' no alvo'; $('#live').textContent = 'Lançamento ' + (round + 1) + ' de ' + rounds + ': arremesse ' + FETCH_NAMES[obj];
+      var aim = el('div', 'fetch-aim'), mark = el('div', 'fetch-land'); aim.hidden = mark.hidden = true; F.appendChild(aim); F.appendChild(mark);
+      var maxR = Math.hypot(fw * 0.5, fh * 0.7), land = { x: home.x, y: home.y - fh * 0.3 }, drag = null, thrown = false;
+      function clampP(p) { return { x: Math.max(fw * 0.06, Math.min(fw * 0.94, p.x)), y: Math.max(fh * 0.1, Math.min(fh * 0.84, p.y)) }; }
+      function show(p) {
+        var dx = p.x - home.x, dy = p.y - home.y, len = Math.hypot(dx, dy);
+        aim.hidden = mark.hidden = false; aim.style.left = home.x + 'px'; aim.style.top = home.y + 'px'; aim.style.width = len + 'px'; aim.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
+        mark.style.left = p.x + 'px'; mark.style.top = p.y + 'px';
+      }
+      function cleanup() { F.removeEventListener('pointerdown', down); F.removeEventListener('pointermove', move); F.removeEventListener('pointerup', up); F.removeEventListener('pointercancel', cancel); document.removeEventListener('keydown', key, true); }
+      function down(ev) { if (thrown || !alive()) return; var r = F.getBoundingClientRect(); drag = { x: ev.clientX - r.left, y: ev.clientY - r.top }; try { F.setPointerCapture(ev.pointerId); } catch (e) { /* ok */ } }
+      function move(ev) { if (!drag || thrown) return; var r = F.getBoundingClientRect(); var p = { x: ev.clientX - r.left, y: ev.clientY - r.top }; land = clampP({ x: home.x + (p.x - drag.x) * 2.2, y: home.y + (p.y - drag.y) * 2.2 }); show(land); }
+      function up() { if (!drag || thrown) return; drag = null; if (Math.hypot(land.x - home.x, land.y - home.y) < 24 || aim.hidden) { hint.textContent = 'Arraste para longe de você para arremessar'; aim.hidden = mark.hidden = true; return; } go(); }
+      function cancel() { drag = null; aim.hidden = mark.hidden = true; }
+      function key(ev) {
+        if (!alive() || thrown) return;
+        var step = Math.max(10, fw * 0.06), k = ev.key, used = true;
+        if (k === 'ArrowLeft') land.x -= step; else if (k === 'ArrowRight') land.x += step; else if (k === 'ArrowUp') land.y -= step; else if (k === 'ArrowDown') land.y += step;
+        else if (k === 'Enter' || k === ' ') { if (aim.hidden) show(land); else { ev.preventDefault(); ev.stopPropagation(); return go(); } }
+        else used = false;
+        if (used) { ev.preventDefault(); ev.stopPropagation(); land = clampP(land); show(land); }
+      }
+      async function go() {
+        if (thrown) return; thrown = true; cleanup(); hint.textContent = '';
+        var power = Math.min(1, Math.hypot(land.x - home.x, land.y - home.y) / maxR);
+        var err = Math.hypot(land.x - T.x, land.y - T.y) / rad, fp = E.fetchPoints(power, err);
+        aim.hidden = mark.hidden = true; A.play('click'); vibrate(15);
+        var f1 = fly(o, { x: home.x - 14, y: home.y - 14 }, { x: land.x - 14, y: land.y - 14 }, 650, 60 + power * 80);
+        await wait(120); if (!alive()) return;
+        var f2 = fly(runner, { x: home.x - 20, y: home.y - 20 }, { x: land.x - 20, y: land.y - 20 }, 750, 0);
+        await f1; await f2; if (!alive()) return;
+        A.play('catch'); await wait(150); if (!alive()) return;
+        o.getAnimations().forEach(function (a) { a.cancel(); });
+        var back = [fly(runner, { x: land.x - 20, y: land.y - 20 }, { x: home.x - 20, y: home.y - 20 }, 850, 0), fly(o, { x: land.x - 14, y: land.y - 34 }, { x: home.x - 14, y: home.y - 34 }, 850, 0)];
+        await Promise.all(back); if (!alive()) return;
+        game.score += fp.pts; $('#gameScore').textContent = game.score + ' / ' + target;
+        var pop = el('div', 'fetch-pop', fp.label + (fp.pts ? ' +' + fp.pts : '')); F.appendChild(pop); $('#live').textContent = fp.label + ', ' + fp.pts + ' pontos';
+        if (fp.acc >= 2) { A.play('win'); showGroup('fun', 2500); setAnim('hop', 700); } else if (fp.pts === 0) A.play('lose');
+        await wait(900); if (!alive()) return;
+        [tg, o, pop, aim, mark].forEach(function (n) { n.remove(); });
+        round++; newRound();
+      }
+      F.addEventListener('pointerdown', down); F.addEventListener('pointermove', move); F.addEventListener('pointerup', up); F.addEventListener('pointercancel', cancel);
+      document.addEventListener('keydown', key, true);
+      game.cleanupRound = cleanup;
+    }
+    function endFetch() {
+      game.cleanupRound = null; stopGameTimers(); F.textContent = ''; F.className = 'game-field';
+      refs.screen.classList.remove('fetching');
+      tick();
+      var res = E.fetchResult(state, Date.now(), game.score);
+      refs.gameResult.textContent = res.msg + ' ' + (res.ok && game.score >= E.FETCH_TARGET ? '🏆' : ''); refs.gameResult.hidden = false;
+      A.play(res.sound); vibrate(game.score >= E.FETCH_TARGET ? [60, 40, 60, 40, 120] : 30);
+      showGroup(res.emotion, 3500); setAnim(game.score >= E.FETCH_TARGET ? 'hop' : null, 1800);
+      persist(); render(); curScene = ''; applyScene();
+      game.closeT = setTimeout(closeGame, 2600);
+    }
+    newRound();
+  }
 
   function startGame() {
     var c = E.canPlay(state.pet);
     if (!c.ok) { react(c); return; }
-    game.active = true; game.score = 0; game.endAt = Date.now() + GAME_MS;
+    game.active = true; game.mode = 'ball'; game.score = 0; game.endAt = Date.now() + GAME_MS;
+    refs.gameField.className = 'game-field'; refs.gameField.setAttribute('aria-label', 'Campo do Pega-Bola');
     refs.game.hidden = false; refs.gameResult.hidden = true; refs.gameField.textContent = '';
     $('#gameScore').textContent = '0 / ' + GAME_TARGET; $('#gameTime').textContent = Math.round(GAME_MS / 1000);
     A.play('click'); showGroup('fun', GAME_MS + 500); setAnim('hop', 700);
+    applyScene();
     game.ticker = setInterval(gameTick, 200);
     spawnBall();
   }
@@ -454,7 +555,7 @@
     refs.gameField.appendChild(b);
     setTimeout(function () { b.remove(); }, 1500);
   }
-  function stopGameTimers() { game.active = false; clearInterval(game.ticker); clearTimeout(game.spawnT); }
+  function stopGameTimers() { game.active = false; game.token++; clearInterval(game.ticker); clearTimeout(game.spawnT); if (game.cleanupRound) { game.cleanupRound(); game.cleanupRound = null; } }
   function gameTick() {
     var left = Math.max(0, Math.ceil((game.endAt - Date.now()) / 1000));
     $('#gameTime').textContent = left;
@@ -470,10 +571,10 @@
     persist(); render();
     game.closeT = setTimeout(closeGame, 2300);
   }
-  function closeGame() { clearTimeout(game.closeT); refs.game.hidden = true; refs.gameResult.hidden = true; }
+  function closeGame() { clearTimeout(game.closeT); refs.game.hidden = true; refs.gameResult.hidden = true; applyScene(); }
   function quitGame() {
     if (!game.active && refs.game.hidden) return;
-    stopGameTimers(); refs.gameField.textContent = ''; closeGame();
+    stopGameTimers(); refs.gameField.textContent = ''; refs.gameField.className = 'game-field'; refs.screen.classList.remove('fetching'); closeGame();
     say('Brincadeira interrompida.', { emotion: 'curious' });
   }
 
