@@ -5,8 +5,7 @@ assert.equal(s.pet.name,'Pingo'); assert(!s.pet.named);
 assert.equal(E.sanitizeName('  <b>Rex</b>  '),'bRexb'); assert.equal(E.sanitizeName('A'.repeat(30)).length,12); assert.equal(E.sanitizeName('   '),'');
 assert(!E.rename(s,T0,'###').ok);
 let r=E.rename(s,T0,'Thor'); assert(r.ok); assert.equal(s.pet.name,'Thor'); assert(s.pet.named);
-// DNA e save v2 round-trip
-const dna=E.makeDna(s); assert.equal(dna.n,'Thor'); assert.equal(E.validateDna(JSON.parse(JSON.stringify(dna))).n,'Thor');
+// save v2 round-trip
 let ok=E.sanitize(JSON.parse(JSON.stringify({app:'pingo-retriever',version:2,state:s})),T0+1e5); assert.equal(ok.state.pet.name,'Thor');
 // migração v1 (sem campos novos)
 const old=JSON.parse(JSON.stringify({app:'pingo-retriever',version:1,state:s})); ['name','named','comfort','blanket','walkNeed'].forEach(k=>delete old.state.pet[k]);

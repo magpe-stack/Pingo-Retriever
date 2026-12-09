@@ -2,8 +2,8 @@
 (function () {
   'use strict';
 
-  var E = window.PingoEngine, C = window.PingoCatalog, A = window.PingoAudio, SN = window.PingoSensors, SO = window.PingoSocial, QR = window.PingoQR;
-  var APP_VERSION = '1.3.0';
+  var E = window.PingoEngine, C = window.PingoCatalog, A = window.PingoAudio, SN = window.PingoSensors, SO = window.PingoSocial;
+  var APP_VERSION = '1.3.1';
   var LS_STATE = 'pingo-retriever:state:v1';
   var LS_SETTINGS = 'pingo-retriever:settings:v1';
   var ASSET_CACHE = 'pingo-emoji-v1'; // mesmo nome usado em sw.js
@@ -221,7 +221,7 @@
   var curMood = { key: '', since: 0, faceAt: 0, g: null };
   var MOOD_MIN_MS = 12000, FACE_SWAP_MS = 30000;
   function currentMood() {
-    return E.mood(state, Date.now(), { env: envCat(), prev: curMood.g });
+    return E.mood(state, Date.now(), { env: envCat(), prev: curMood.g, battery: E.batState(batInfo()) });
   }
   function moodCategory() { return currentMood().key; }
   function refreshMood(force) {
@@ -365,11 +365,13 @@
       $('#v-' + k).textContent = egg ? '—' : v;
     });
 
-    renderLevels(egg);
+    renderLevels(egg); applyBatteryFx();
 
     // Ações
-    $$('.act[data-call]').forEach(function (b) {
+    var pulseHint = (!egg && pulseOpen()) ? PULSE_ACT[state.pulse.id] : null;
+    $$('.act[data-call], .act[data-act]').forEach(function (b) {
       var cs = (b.dataset.call || '').split(' '), on = cs.some(function (c) { return c && p.calls[c]; });
+      if (!on && pulseHint && b.dataset.act === pulseHint) on = true;
       b.classList.toggle('needed', !!(on && !p.ended));
     });
     $$('.act.cat').forEach(function (b) {
@@ -607,11 +609,17 @@
   function snap(p) { return { hunger: p.hunger, happy: p.happy, energy: p.energy, hygiene: p.hygiene, health: p.health, stage: p.stage }; }
   function fmtGap(ms) { return E.fmtAge(ms / 60000); }
 
+  /** Bateria só conta se o sensor está ligado e a API respondeu; senão null (sem efeito). */
+  function batInfo() { return (active.battery && env.battery) ? env.battery : null; }
+  function applyBatteryFx() {
+    var b = E.batState(batInfo()), sc = refs.screen;
+    if (b && b !== 'ok' && !state.pet.ended && state.pet.stage !== 'egg') sc.dataset.batt = b; else delete sc.dataset.batt;
+  }
   function tick() {
     var now = Date.now();
     if (now < state.lastTick) { state.lastTick = now; return; } // relógio voltou: não pune nem recompensa
     var before = snap(state.pet), callsBefore = Object.keys(state.pet.calls);
-    var res = E.advance(state, state.lastTick, now, { tempC: (settings.sensors.weather && active.weather && env.tempC != null) ? env.tempC : null });
+    var res = E.advance(state, state.lastTick, now, { tempC: (settings.sensors.weather && active.weather && env.tempC != null) ? env.tempC : null, battery: batInfo() });
     var offline = res.gapMs >= 3 * 60000;
     if (offline) welcomeBack(res, before); else handleEvents(res.events);
     if (offline && state.pet.ended) handleEvents(res.events.filter(function (e) { return e.k === 'end'; }));
@@ -624,6 +632,7 @@
     evs.forEach(function (e) {
       switch (e.k) {
         case 'event': A.play('alert'); vibrate([40, 40, 40]); say(e.text, { emotion: 'surprise', ms: 4500 }); setAnim('hop', 900); break;
+        case 'pulse': onPulse(e); break;
         case 'dream': say('💭 ' + e.text, { emotion: 'joy', ms: 5000 }); break;
         case 'hatch': A.play('hatch'); vibrate([100, 60, 100]); setAnim('evolve', 1700); refs.pet.style.setProperty('--x', '0px'); say('Eu nasci! 🎉', { emotion: 'surprise', ms: 4000 }); break;
         case 'evolve': A.play('evolve'); vibrate([100, 60, 100, 60, 200]); setAnim('evolve', 1700); say('Evoluí: ' + E.STAGE_INFO[e.stage].label + '!', { emotion: 'surprise', ms: 4500 }); toast('✨ Pingo evoluiu para ' + E.STAGE_INFO[e.stage].label + '!'); break;
@@ -638,6 +647,25 @@
     if (evs.length) persist();
   }
 
+  /* ---------------- Pulso de atenção (a cada 6–10 min) ---------------- */
+  var PULSE_ACT = { hunger: 'meal', water: 'water', energy: 'sleep', hygiene: 'clean', groom: 'brush', health: 'medicine', vet: 'vet', happy: 'fetch',
+    mind: 'talk', affection: 'hug', discipline: 'train', comfort: 'blanket', walk: 'walk', work: 'train' };
+  var baseTitle = document.title, pulseFlashT = 0;
+  function pulseOpen() {
+    var pu = state.pulse; if (!pu || !pu.id || state.pet.ended) return false;
+    var v = E.levelsOf(state.pet)[pu.id]; return !(v >= pu.lv + 4 || v >= 80);
+  }
+  function onPulse(e) {
+    if (document.hidden) {
+      notifyText('pulse', e.text, 0);
+      document.title = '🔔 ' + state.pet.name + ' chama! · ' + baseTitle;
+      return;
+    }
+    A.play('alert'); vibrate([50, 50, 50]);
+    say(e.text, { emotion: 'curious', ms: 6000 }); setAnim('hop', 900);
+    refs.screen.dataset.pulse = '1'; clearTimeout(pulseFlashT);
+    pulseFlashT = setTimeout(function () { delete refs.screen.dataset.pulse; }, 5000);
+  }
   function onNewCalls(keys, offline) {
     if (!document.hidden && !offline) {
       A.play('alert'); vibrate([60, 40, 60]);
@@ -701,6 +729,8 @@
     var counts = {};
     res.events.forEach(function (e) { counts[e.k] = (counts[e.k] || 0) + 1; });
     Object.keys(counts).forEach(function (k) { if (EVENT_TEXT[k]) parts.push(EVENT_TEXT[k] + (counts[k] > 1 ? ' ×' + counts[k] : '')); });
+    var pulses = res.events.filter(function (e) { return e.k === 'pulse'; });
+    if (pulses.length) { var pe = pulses[pulses.length - 1]; parts.push((pe.missed + 1) + ' pedido' + (pe.missed ? 's' : '') + ' de atenção (o último: ' + pe.text + ')'); }
     var d = function (k, label) { return label + ' ' + Math.round(before[k]) + '→' + Math.round(p[k]); };
     var msg = 'Bem-vindo de volta! Você ficou fora por ' + fmtGap(res.gapMs) + '. ' +
       d('hunger', 'Fome(saciedade)') + ' · ' + d('happy', 'Diversão') + ' · ' + d('energy', 'Energia') + ' · ' + d('hygiene', 'Higiene') +
@@ -710,11 +740,12 @@
   }
 
   /* ---------------- Notificações locais ---------------- */
-  function notifyCall(key) {
+  function notifyCall(key) { notifyText(key, ct(key), 15 * 60000); }
+  function notifyText(key, text, throttle) {
     if (!settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
-    var now = Date.now(); if (notifiedAt[key] && now - notifiedAt[key] < 15 * 60000) return;
+    var now = Date.now(); if (throttle && notifiedAt[key] && now - notifiedAt[key] < throttle) return;
     notifiedAt[key] = now;
-    var opts = { body: ct(key), tag: 'pingo-' + key, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'pt-BR' };
+    var opts = { body: text, tag: 'pingo-' + key, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'pt-BR' };
     var viaSW = navigator.serviceWorker && navigator.serviceWorker.ready
       ? navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification('Pingo Retriever', opts); }) : Promise.reject();
     viaSW.catch(function () { try { new Notification('Pingo Retriever', opts); } catch (e) { /* sem suporte */ } });
@@ -802,7 +833,7 @@
   function fillDiary() {
     var o = $('#diaryList'); o.textContent = '';
     var sm = E.daySummary(state, Date.now()), parts = [];
-    [['meal', 'refeição', 'refeições'], ['snack', 'lanche', 'lanches'], ['game', 'brincadeira', 'brincadeiras'], ['pet', 'carinho', 'carinhos'], ['poop', 'cocô', 'cocôs'], ['clean', 'limpeza', 'limpezas'], ['sleep', 'soneca', 'sonecas'], ['visit', 'visita', 'visitas'], ['sick', 'doença', 'doenças']]
+    [['meal', 'refeição', 'refeições'], ['snack', 'lanche', 'lanches'], ['game', 'brincadeira', 'brincadeiras'], ['pet', 'carinho', 'carinhos'], ['poop', 'cocô', 'cocôs'], ['clean', 'limpeza', 'limpezas'], ['sleep', 'soneca', 'sonecas'], ['sick', 'doença', 'doenças']]
       .forEach(function (x) { if (sm[x[0]]) parts.push(sm[x[0]] + ' ' + (sm[x[0]] > 1 ? x[2] : x[1])); });
     $('#diarySummary').textContent = 'Hoje: ' + (parts.length ? parts.join(' · ') : 'nada ainda.');
     if (!state.log.length) { o.appendChild(el('li', 'diary-empty', 'Ainda não aconteceu nada.')); return; }
@@ -1063,7 +1094,7 @@
     $$('[data-open]').forEach(function (b) { b.addEventListener('click', function () { openDialog(b.dataset.open); }); });
     $$('dialog.sheet').forEach(function (d) {
       d.addEventListener('click', function (e) { if (e.target === d && d.id !== 'dlgConfirm') d.close(); });
-      d.addEventListener('close', function () { if (d.id === 'dlgShare') stopScanUI(); if (opener && opener.focus && d.id !== 'dlgConfirm') try { opener.focus(); } catch (e) { /* ok */ } });
+      d.addEventListener('close', function () { if (opener && opener.focus && d.id !== 'dlgConfirm') try { opener.focus(); } catch (e) { /* ok */ } });
     });
     $('#nameForm').addEventListener('submit', submitName);
     $('#eventBtn').addEventListener('click', claimEvent);
@@ -1096,7 +1127,7 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && game.active) quitGame(); });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { persist(); if (SN.mic.active()) { SN.mic.stop(); micPaused = true; updateChips(); } }
-      else { tick(); render(); if (micPaused) { micPaused = false; startSensor('mic', false); } }
+      else { document.title = baseTitle; tick(); render(); if (micPaused) { micPaused = false; startSensor('mic', false); } }
     });
     window.addEventListener('pagehide', persist);
     window.addEventListener('pageshow', function () { tick(); render(); });
@@ -1115,8 +1146,8 @@
     setInterval(function () { if (!game.active) refreshMood(false); }, 3000);
     walk();
     updateSaveNote(); updateInstallUI();
-    startEnabledSensors(); checkHash();
-    window.addEventListener('hashchange', checkHash);
+    startEnabledSensors();
+    if ((location.hash || '').indexOf('#dna=') === 0) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ok */ } }
 
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcional */ }
     window.addEventListener('load', function () {
@@ -1212,7 +1243,7 @@
     clearTimeout(tiltTimer); tiltTimer = setTimeout(function () { refs.pet.style.transition = ''; }, 1500);
   }
   function onBattery(b) {
-    var prev = env.battery; env.battery = b; updateChips();
+    var prev = env.battery; env.battery = b; updateChips(); applyBatteryFx(); refreshMood(false);
     var pct = Math.round(b.level * 100);
     setNote('battery', 'Ativo: ' + pct + '%' + (b.charging ? ' (carregando)' : '') + '.');
     var now = Date.now();
@@ -1301,57 +1332,10 @@
     });
   }
 
-  /* ---------------- Compartilhar: DNA (link/QR), visitas e backup ---------------- */
-  var shareCtx = null;
+  /* ---------------- Compartilhar backup ---------------- */
   function fillShare() {
-    var dna = E.makeDna(state), code = SO.toCode(dna), link = SO.link(code);
-    shareCtx = { dna: dna, code: code, link: link };
-    var box = $('#qrCanvas').parentElement;
-    try { QR.draw($('#qrCanvas'), link, 6); box.hidden = false; }
-    catch (e) { box.hidden = true; }
-    var local = /^(localhost|127\.|\[::1\])/.test(location.hostname) || location.protocol === 'file:';
-    $('#dnaInfo').textContent = dna.n + ' (#' + dna.id + ') · Geração ' + dna.g + ' · ' + E.FORMS[dna.f].label + ' · ' + E.STAGE_INFO[dna.s].label +
-      (box.hidden ? ' · Link longo demais para QR: use Compartilhar ou Copiar.' : '') +
-      (local ? ' · Atenção: o app está em endereço local; o link só abre neste aparelho. Publique em HTTPS para visitar outros aparelhos.' : '');
-    var sb = $('#btnShareDna'); sb.disabled = !SO.canShare(); sb.textContent = SO.canShare() ? '📤 Compartilhar' : '📤 Compartilhar (indisponível)';
-    SO.canScan().then(function (ok) {
-      $('#btnScan').disabled = !ok;
-      $('#scanNote').textContent = ok ? '' : 'Este navegador não lê QR dentro do app: abra a câmera do celular (o link abre o app) ou cole o código acima.';
-    });
     var probe = typeof File === 'function' ? new File(['{}'], 'x.json', { type: 'application/json' }) : null;
-    $('#backupNote').textContent = probe && SO.canShareFile(probe) ? 'Envia o arquivo de backup pelo menu de compartilhamento do aparelho.' : 'Compartilhar arquivos não é suportado aqui: o backup será baixado.';
-    var fl = $('#friendList'); fl.textContent = '';
-    if (!state.friends.length) fl.appendChild(el('p', 'hint', 'Nenhuma visita ainda.'));
-    state.friends.slice().reverse().forEach(function (f) {
-      var r = el('div', 'friend'); r.appendChild(el('span', null, (f.name || 'Pingo') + ' #' + f.id + ' · ' + E.FORMS[f.form].label + ' · Ger. ' + f.gen));
-      r.appendChild(el('span', null, 'há ' + E.fmtAge((Date.now() - f.at) / 60000))); fl.appendChild(r);
-    });
-  }
-  function stopScanUI() { SO.stopScan(); $('#btnScan').textContent = '📷 Ler QR Code'; }
-
-  /** Valida o texto/link, pede confirmação e aplica a visita. */
-  function handleDnaText(text) {
-    var dna; try { dna = SO.parse(text); } catch (e) { toast(e.message, { ms: 6000 }); return Promise.resolve(); }
-    stopScanUI();
-    return confirmDialog({
-      title: 'Visita!', primary: true, ok: 'Receber visita',
-      text: dna.n + ' (#' + dna.id + ', Geração ' + dna.g + ', ' + E.FORMS[dna.f].label + ', ' + E.STAGE_INFO[dna.s].label + ', ' + String(dna.d).replace('.', ',') + ' dias) quer brincar com o seu. Receber?'
-    }).then(function (yes) {
-      if (!yes) return;
-      A.unlock(); tick();
-      var r = E.visit(state, Date.now(), dna);
-      react(r); if (r.ok) { setAnim('hop', 1800); spawnHearts(); }
-      persist(); render(); $('#dnaInput').value = '';
-      if ($('#dlgShare').open) fillShare();
-      toast(r.msg);
-    });
-  }
-  function checkHash() {
-    var h = location.hash || '';
-    if (h.indexOf('#dna=') !== 0) return;
-    var code = h.slice(1);
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ok */ }
-    handleDnaText(code);
+    $('#backupNote').textContent = probe && SO.canShareFile(probe) ? 'Envia o arquivo de backup pelo menu de compartilhamento do aparelho.' : 'Compartilhar arquivos não é suportado aqui: o backup será baixado como arquivo.';
   }
   function backupFile() {
     var now = Date.now(), name = 'pingo-retriever-' + E.localDate(now) + '.json';
@@ -1359,25 +1343,6 @@
     return { name: name, json: JSON.stringify(payload, null, 2) };
   }
   function bindSharing() {
-    $('#btnShareDna').addEventListener('click', function () {
-      if (!shareCtx) return;
-      SO.share({ title: 'Pingo Retriever', text: 'Visite o meu Pingo Retriever, ' + shareCtx.dna.n + '!', url: shareCtx.link }).then(function (r) {
-        if (r === 'unsupported') toast('Compartilhamento indisponível. Use “Copiar link”.');
-      });
-    });
-    $('#btnCopyDna').addEventListener('click', function () {
-      if (!shareCtx) return;
-      SO.copy(shareCtx.link).then(function (ok) { toast(ok ? 'Link copiado!' : 'Não foi possível copiar. Selecione e copie manualmente: ' + shareCtx.link, { ms: 9000 }); });
-    });
-    $('#btnReceive').addEventListener('click', function () { handleDnaText($('#dnaInput').value); });
-    $('#dnaInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') handleDnaText(e.target.value); });
-    $('#btnScan').addEventListener('click', function () {
-      var btn = $('#btnScan');
-      if (!$('#scanVideo').hidden) { stopScanUI(); return; }
-      SO.scan($('#scanVideo'), function (txt) { handleDnaText(txt); }).then(function (r) {
-        if (r.ok) btn.textContent = '⏹ Parar leitura'; else $('#scanNote').textContent = r.message;
-      });
-    });
     $('#btnShareBackup').addEventListener('click', function () {
       tick(); persist();
       var b = backupFile(), file = typeof File === 'function' ? new File([b.json], b.name, { type: 'application/json' }) : null;

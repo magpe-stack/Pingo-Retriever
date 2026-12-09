@@ -7,8 +7,8 @@ HTML + CSS + JavaScript puro, sem dependências. Funciona offline depois do prim
 index.html  manifest.json  sw.js  _headers
 css/   themes.css (8 temas x claro/escuro)  styles.css
 js/    catalog.js (108 emojis por emoção)  engine.js (regras do jogo, sem DOM)
-       audio.js (Web Audio)  qr.js (gerador de QR)  sensors.js (clima, movimento, bateria, luz, microfone)
-       social.js (DNA, link, Web Share, leitura de QR)  app.js (interface, save/open, PWA)
+       audio.js (Web Audio)  sensors.js (clima, movimento, bateria, luz, microfone)
+       social.js (Web Share do backup)  app.js (interface, save/open, PWA)
 icons/ assets/ (107 .webp, nomes normalizados: emoji_uXXXX_2d.webp)
 tests/ testes do motor (Node, sem navegador)   LICENSE (MIT)   NOTICE.md (créditos do Noto Emoji)
 ```
@@ -55,6 +55,29 @@ Ajustes > Resetar pet: 2 confirmações; a 2ª libera o botão só após 3 s. Á
 - **Código:** MIT — veja `LICENSE`.
 - **Emojis animados:** Noto Emoji, do Google (https://googlefonts.github.io/noto-emoji-files/), licença **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Crédito: "Animated Noto Emoji © Google". Detalhes em `NOTICE.md`.
 
+## Novidades da v1.3
+
+**Removido (v1.3):** o recurso de visitas (DNA por link, QR Code, leitura de QR e lista de visitas), junto com `js/qr.js`. O backup por arquivo continua. Saves antigos abrem normalmente: a lista de amigos é ignorada e entradas antigas de visita no diário continuam legíveis.
+
+**Removido:** o emoji 😜 (404) e todo o recurso de baixar emojis (interface, lógica e ajustes do cache). Os 107 emojis animados continuam em `assets/` e são carregados sob demanda pelo Service Worker.
+
+**Legibilidade:** fontes maiores e um ajuste "Tamanho do texto" (Ajustes). As pílulas de informação (conexão, salvamento, bateria, clima, microfone, sequência) agora ficam no **Painel de informações**, com explicação breve em cada cartão.
+
+**Modelo holístico (14 níveis)** — Corpo (Fome, Água, Energia, Higiene, Escovação, Saúde, Veterinário), Mente (Diversão, Mente), Vínculo (Afeto, Disciplina), Casa (Conforto, Passeio, **Trabalho**). Botão **Todos os níveis** abre a lista, com o que sobe e o que desce cada um.
+- Toda ação e todo evento muda ao menos um nível (testado em `tests/test_holistic.js`).
+- **Proporcional e probabilístico:** carência vira pressão não linear (`sig`), que acelera desgaste, doença e birra com probabilidades, e ruído de média zero.
+- **Inspiração quântica (metáfora, não física):** níveis ficam "emaranhados" — a queda de um altera a probabilidade dos outros; no extremo, o sistema entra em *crise* (tudo desgasta mais) ou *florescimento* (tudo desgasta menos e regenera).
+- **Trabalho** (proteção) depende de Disciplina, Saúde, Energia e Higiene (média geométrica ponderada, "prontidão"). **Treinar** sobe o Trabalho e gasta Energia.
+- Tudo limitado a 0–100; teste de 30 dias sem cuidado e com cuidado não produz valores inválidos. Saves antigos migram sozinhos (formato 3).
+
+**Pulso de atenção (a cada 6–10 min):** com o app aberto (ou em segundo plano), o pet chama pelo nível mais carente: balão, anel luminoso, som/vibração, botão da ação destacado e, se você permitir, notificação com a aba em segundo plano. O pedido atendido dá +Afeto, o ignorado tira um pouco. Tudo usa carimbos de tempo salvos, então aba em segundo plano e relógio atrasado não quebram, e ao voltar você vê um resumo. **Limite honesto:** com o app totalmente fechado o navegador não acorda um PWA sem servidor de push; nesse caso o resumo aparece ao reabrir.
+
+**Bateria (Battery API, Chrome):** carregando = energia e afeto sobem, brilho e ⚡; cheia = ✨ e mais alegria; baixa/crítica = pet cansado, 🪫, vinheta vermelha e um pulso pedindo o carregador. Sem a API ou com o sensor desligado, nada disso aparece (degradação elegante). Ligue em Ajustes › Sensores.
+
+**Cenários mais ricos:** camadas extras em cada cenário (sala, cozinha, banheiro, quintal, rua, clínica, quarto) e clima do período do dia, mantendo o contraste.
+
+**Testes:** `node tests/run.js` (10 suítes de motor).
+
 ## Resumo da v1.2
 Carteirinha e nome do pet · ritmo mais rápido · emoções com causa · 5 menus com 19 ações · cenários por atividade · Busca do Retriever · eventos raros, coleção e sequência de dias. Os detalhes de cada parte estão abaixo. Saves das versões 1.0 e 1.1 continuam abrindo.
 
@@ -62,7 +85,7 @@ Carteirinha e nome do pet · ritmo mais rápido · emoções com causa · 5 menu
 - **Carteirinha do pet:** a tela sempre mostra a raça "Pingo Retriever" e o nome que o tutor escolheu; toque no cabeçalho para ver e trocar o nome (1 a 12 caracteres, a qualquer momento).
 - **Ritmo mais rápido:** ovo choca em 1 min; bebê até 2 h, jovem 8 h, adolescente 1 dia, adulto 3 dias, sênior 7 dias (vida de ~10 dias); necessidades caem cerca de 2× mais rápido; proteção offline de 12 h.
 - **Novas necessidades:** conforto térmico (cobertor; usa a temperatura real se o sensor de clima estiver ligado) e vontade de passear. As ações para atendê-las chegam com os menus (etapa 3).
-- **Save v2:** saves antigos (v1) abrem normalmente e ganham os campos novos com valores padrão. O nome vai no DNA e nas visitas.
+- **Save v2:** saves antigos (v1) abrem normalmente e ganham os campos novos com valores padrão.
 
 ## Novidades da v1.2 (etapa 2) — emoções coerentes
 O humor agora vem do estado real do Pingo, sem sorteio. Cada emoção tem uma causa e só muda quando a causa muda (mínimo de 12 s entre mudanças, exceto situações fortes como dormir, doença ou birra). Dentro da mesma emoção, a carinha pode variar a cada 30 s.
@@ -115,11 +138,7 @@ O jogo oficial da raça: na gaveta **Diversão**, toque em **Busca do Retriever*
 
 **Tema Original** agora é cinza e azul: fundo `#E5E9F0`, painel `#D8DEE9`, destaque `#3B82F6`, apoio `#93C5FD`, texto `#1E293B` e secundário `#475569`. Botões preenchidos usam um azul um pouco mais escuro (`--accent-fill`) para o texto branco ter contraste de 4,9:1.
 
-**Compartilhar (☰ > Compartilhar):**
-- *DNA do Pingo*: link `#dna=...` e QR Code (gerado no próprio app). Quem abrir o link ou ler o QR recebe uma visita (+20 de diversão; mesmo amigo só a cada 6 h; não vale para o próprio DNA nem para ovo ou pet dormindo).
-- *Ler QR*: câmera + `BarcodeDetector` (Chrome Android). Onde não existir, o app avisa e oferece colar o código ou usar a câmera do celular.
-- *Compartilhar*: Web Share quando houver (senão o botão fica desativado; "Copiar link" sempre funciona). O backup completo (`.json`) pode ser enviado como arquivo ou baixado.
-- Para visitar outro aparelho o app precisa estar publicado em HTTPS (em `localhost` o link só abre no mesmo computador).
+**Backup (☰ > Backup):** o backup completo (`.json`) pode ser enviado pelo menu de compartilhamento do aparelho (Web Share) ou baixado como arquivo.
 
 **Sensores (Ajustes > Sensores e contexto), todos opcionais:**
 | Recurso | API | Efeito real |

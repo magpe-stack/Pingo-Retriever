@@ -351,13 +351,9 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .55); }
 .heart { position: absolute; bottom: 30%; font-size: 1.4rem; animation: floatup 1.4s ease-out forwards; }
 @keyframes floatup { from { transform: translateY(0) scale(.7); opacity: 1 } to { transform: translateY(-90px) scale(1.2); opacity: 0 } }
 .pet { touch-action: none; cursor: grab; }
-.qr-box { display: grid; place-items: center; padding: 10px; background: #fff; border-radius: 14px; border: 2px solid var(--ink); }
-.qr-box canvas { width: min(64vw, 260px); height: auto; image-rendering: pixelated; }
 .field { width: 100%; min-height: var(--tap); padding: 8px 10px; border-radius: 12px; border: 2px solid var(--ink); background: var(--panel); color: var(--ink); font: inherit; }
-.scan-video { width: 100%; max-height: 38dvh; border-radius: 12px; border: 2px solid var(--ink); background: #000; }
 .sens { display: grid; gap: 2px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
 .sens .hint { margin-left: 32px; }
-.friend { display: flex; justify-content: space-between; gap: 8px; font-size: .85rem; padding: 4px 0; border-bottom: 1px dashed var(--line); }
 .summary { font-family: var(--mono); font-size: .8rem; padding: 6px 8px; border-radius: 10px; background: var(--soft); }
 
 /* ---------- v1.3: tipografia maior e Painel de informações ---------- */
@@ -367,7 +363,7 @@ html[data-text="xlarge"] { font-size: 125%; }
 .info-row { font-size: .88rem; } .ticker { font-size: .88rem; min-height: 1.3em; }
 .meter-top { font-size: .84rem; } .act { font-size: .8rem; } .drawer-grid .act { font-size: .95rem; }
 .hint { font-size: .92rem; } .sheet-body h3 { font-size: .95rem; } .kv { font-size: 1rem; } .plain, .diary { font-size: 1rem; }
-.diary time { font-size: .84rem; } .album-group h4 { font-size: .92rem; } .friend { font-size: .98rem; } .summary { font-size: .92rem; }
+.diary time { font-size: .84rem; } .album-group h4 { font-size: .92rem; } .summary { font-size: .92rem; }
 .bubble { font-size: .98rem; } .toast { font-size: 1rem; } .find { font-size: .8rem; } .menu-grid .tab { font-size: 1rem; }
 .seg button { font-size: .88rem; } .idcard-grid { font-size: .98rem; } .fetch-hint { font-size: .9rem; } .name-form small, .menu-grid .tab small { font-size: .78rem; }
 .panel-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font: inherit; font-family: var(--mono); font-size: .86rem; text-align: left; cursor: pointer; }
@@ -412,3 +408,51 @@ html[data-text="xlarge"] { font-size: 125%; }
 .lv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
 .lv-head .lv-v { margin-left: auto; font-weight: 800; }
 .lv-note { margin: 3px 0 0; display: flex; flex-direction: column; gap: 1px; font-size: .78rem; opacity: .8; }
+
+/* v1.3 · Pulso de atenção */
+.screen[data-pulse]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 4px var(--fill, #e85d04), inset 0 0 24px 6px color-mix(in srgb, var(--fill, #e85d04) 55%, transparent); animation: pulsering 1.1s ease-in-out 4; z-index: 5; }
+@keyframes pulsering { 0%,100% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .screen[data-pulse]::after { animation: none; opacity: 1; } }
+
+/* v1.3 · Efeitos de bateria (só aparecem se a Battery API responder) */
+.screen[data-batt="charging"] #pet, .screen[data-batt="full"] #pet { filter: drop-shadow(0 0 8px #ffd400) drop-shadow(0 0 16px color-mix(in srgb, #ffd400 50%, transparent)); }
+.screen[data-batt="charging"]::before { content: '⚡'; position: absolute; top: 8px; left: 10px; font-size: 1.5rem; z-index: 6; animation: battzap 1.2s ease-in-out infinite; }
+.screen[data-batt="full"]::before { content: '✨'; position: absolute; top: 8px; left: 10px; font-size: 1.5rem; z-index: 6; animation: battzap 2s ease-in-out infinite; }
+.screen[data-batt="low"] #pet { filter: saturate(.7) brightness(.92); }
+.screen[data-batt="low"]::before { content: '🪫'; position: absolute; top: 8px; left: 10px; font-size: 1.5rem; z-index: 6; }
+.screen[data-batt="critical"] #pet { filter: saturate(.4) brightness(.85); }
+.screen[data-batt="critical"]::before { content: '🪫'; position: absolute; top: 8px; left: 10px; font-size: 1.5rem; z-index: 6; animation: battzap .8s steps(2) infinite; }
+.screen[data-batt="critical"] .scene { box-shadow: inset 0 0 40px 8px rgba(200, 30, 30, .45); }
+@keyframes battzap { 0%,100% { opacity: .45; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .screen[data-batt]::before { animation: none; } }
+
+/* v1.3 · Cenários mais ricos (camadas extras; ficam nas bordas para não atrapalhar o pet) */
+.scene { box-shadow: inset 0 0 48px color-mix(in srgb, var(--ink) 14%, transparent); }
+.scene::before, .scene::after { content: ''; position: absolute; pointer-events: none; }
+/* sala: papel de parede listrado, rodapé, tapete e planta */
+.scene[data-scene="room"] { background: repeating-linear-gradient(90deg, transparent 0 34px, color-mix(in srgb, var(--accent) 9%, transparent) 34px 68px), linear-gradient(180deg, var(--wall) 0 72%, var(--floor) 72%); }
+.scene[data-scene="room"]::before { left: 0; right: 0; top: 69%; height: 3%; background: color-mix(in srgb, var(--ink) 30%, var(--panel)); border-block: 2px solid var(--ink); }
+.scene[data-scene="room"]::after { left: 50%; bottom: 5%; width: 56%; height: 9%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--accent) 38%, var(--panel)) 0 55%, color-mix(in srgb, var(--accent) 22%, var(--panel)) 56%); border: 2px solid color-mix(in srgb, var(--ink) 55%, transparent); opacity: .85; }
+/* quarto: lua, estrelas, luz de abajur e cobertor */
+.scene[data-scene="bedroom"]::before { left: 6%; top: 16%; width: 18%; height: 24%; background: radial-gradient(ellipse at 50% 100%, rgba(255, 214, 120, .35), transparent 70%); }
+.scene[data-scene="bedroom"]::after { inset: 0; background: radial-gradient(ellipse at 50% 55%, transparent 40%, rgba(5, 8, 30, .35)); }
+/* cozinha: azulejo, bancada, janela e luz quente */
+.scene[data-scene="kitchen"]::before { inset: 0 0 auto 0; height: 30%; background: linear-gradient(180deg, rgba(255, 220, 140, .28), transparent); }
+.scene[data-scene="kitchen"]::after { left: 6%; right: 6%; bottom: 3%; height: 3%; border-radius: 3px; background: color-mix(in srgb, var(--ink) 25%, transparent); }
+/* banheiro: azulejos mais claros, vapor e brilho */
+.scene[data-scene="bathroom"]::before { inset: 0; background: radial-gradient(circle at 25% 30%, rgba(255, 255, 255, .35), transparent 45%), radial-gradient(circle at 80% 70%, rgba(255, 255, 255, .25), transparent 40%); }
+.scene[data-scene="bathroom"]::after { left: 8%; top: 10%; width: 18%; height: 3px; background: color-mix(in srgb, var(--ink) 45%, var(--panel)); border-radius: 3px; box-shadow: 0 8px 0 color-mix(in srgb, var(--ink) 25%, var(--panel)); }
+/* clínica: faixa de parede, relógio e luz fria */
+.scene[data-scene="clinic"]::before { left: 0; right: 0; top: 52%; height: 5%; background: color-mix(in srgb, #5bb6cf 35%, var(--panel)); border-block: 2px solid color-mix(in srgb, var(--ink) 40%, transparent); }
+.scene[data-scene="clinic"]::after { right: 10%; top: 12%; width: 11%; aspect-ratio: 1; border-radius: 50%; background: var(--panel); border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px var(--panel), inset 3px -3px 0 -1px var(--ink); }
+/* quintal: sol, colinas e cerca em perspectiva */
+.scene[data-scene="yard"]::before { left: -10%; right: -10%; top: 48%; height: 16%; border-radius: 50% 50% 0 0; background: color-mix(in srgb, var(--grass) 70%, #2e8b3d); opacity: .75; }
+.scene[data-scene="yard"]::after { right: 8%; top: 8%; width: 14%; aspect-ratio: 1; border-radius: 50%; background: #ffd95a; box-shadow: 0 0 22px 8px rgba(255, 217, 90, .45); opacity: .9; }
+/* rua: prédios ao fundo, poste e calçada */
+.scene[data-scene="street"]::before { left: 0; right: 0; top: 22%; height: 30%; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 18%, var(--skyc)) 0 14%, transparent 14% 17%, color-mix(in srgb, var(--ink) 26%, var(--skyc)) 17% 29%, transparent 29% 33%); opacity: .45; }
+.scene[data-scene="street"]::after { right: 14%; top: 18%; width: 4px; height: 48%; background: var(--ink); border-radius: 2px; box-shadow: -10px 0 0 -1px #ffd95a; }
+/* período do dia dá clima extra (sem esconder o pet) */
+.screen[data-daypart="dusk"] .scene { filter: sepia(.25) saturate(1.15) hue-rotate(-8deg); }
+.screen[data-daypart="night"] .scene:not([data-scene="bedroom"]) { filter: brightness(.78) saturate(.9); }
+@media (prefers-reduced-motion: no-preference) { .scene[data-scene="bathroom"]::before { animation: steamdrift 7s ease-in-out infinite alternate; } }
+@keyframes steamdrift { from { transform: translateY(0); opacity: .8; } to { transform: translateY(-3%); opacity: 1; } }

@@ -89,7 +89,6 @@
     dream: ['Acordou lembrando de um sonho: corria atrás de uma bola gigante.', '{n} sonhou com um campo cheio de ossos.', 'Teve um sonho bom e acordou sorrindo.', 'Sonhou que voava de orelhas abertas.'],
     gen: ['Um novo ovo apareceu — Geração {g}.', 'Geração {g} começou com um ovo novo.'],
     pet: ['Ganhou carinho e fechou os olhinhos.', 'Derreteu com o carinho.', 'Pediu mais cafuné.'],
-    visit: ['Recebeu a visita de {vn} (#{id}, {form}, Geração {g}).', 'Brincou com {vn} (#{id}, {form}).'],
     shake: ['Foi sacudido e ficou tonto.', 'O mundo girou: tontura!'],
     sound_cheer: ['Gostou do som e dançou.', 'Ouviu música e abanou o rabo.'],
     sound_stress: ['Muito barulho: ficou estressado.', 'Tapou as orelhas com o barulho.'],
@@ -130,15 +129,15 @@
       tantrum: false, tantrumSince: 0,
       form: 'comum', careAcc: 0, careDt: 0, mistakesSinceEvo: 0, careMistakes: 0,
       calls: {}, ended: null,
-      stats: { meals: 0, snacks: 0, games: 0, wins: 0, pills: 0, cleans: 0, pets: 0, visits: 0, walks: 0, blankets: 0, fetches: 0, fetchBest: 0, trains: 0 }
+      stats: { meals: 0, snacks: 0, games: 0, wins: 0, pills: 0, cleans: 0, pets: 0, walks: 0, blankets: 0, fetches: 0, fetchBest: 0, trains: 0 }
     };
   }
 
   function defaultState(now) {
     return {
       v: FORMAT_VERSION, lastTick: now, gen: 1,
-      pet: newPet(now, 1), log: [], history: [], seen: [], friends: [],
-      finds: {}, event: null, evCd: 0, streak: { last: null, count: 0, best: 0 }, firstAt: now, bdayYear: 0,
+      pet: newPet(now, 1), log: [], history: [], seen: [],
+      finds: {}, event: null, evCd: 0, pulse: { next: 0, seq: 0, id: null, lv: 0, at: 0, text: '', ign: 0, ans: 0 }, streak: { last: null, count: 0, best: 0 }, firstAt: now, bdayYear: 0,
       save: { date: null, at: 0, rev: 0 }
     };
   }
@@ -266,6 +265,13 @@
     if (tc != null && tc > 30 && !pet.blanket) chill -= 10;
     pet.comfort = clamp(pet.comfort - chill * h + (chill <= 0 ? 25 * h : 0), 0, 100);
     if (pet.comfort < 20) pet.happy = clamp(pet.happy - 4 * h, 0, 100);
+    // Bateria do aparelho (ao vivo): carregar recarrega o pet; bateria baixa o deixa fraquinho
+    if (ctx.bat && !ctx.offline && !pet.sleeping) {
+      var bs = ctx.bat;
+      if (bs === 'charging' || bs === 'full') { pet.energy = clamp(pet.energy + 4 * h, 0, 100); lvl(pet, 'affection', 1.2 * h); lvl(pet, 'comfort', 4 * h); if (bs === 'full') { pet.happy = clamp(pet.happy + 2 * h, 0, 100); pet.health = clamp(pet.health + 1 * h, 0, 100); } }
+      else if (bs === 'low') { pet.energy = clamp(pet.energy - 3 * h, 0, 100); pet.happy = clamp(pet.happy - 2 * h, 0, 100); lvl(pet, 'mind', -1 * h); }
+      else if (bs === 'critical') { pet.energy = clamp(pet.energy - 5 * h, 0, 100); pet.happy = clamp(pet.happy - 3 * h, 0, 100); lvl(pet, 'affection', -1 * h); }
+    }
     // Vontade de passear
     if (!pet.sleeping) pet.walkNeed = clamp(pet.walkNeed - 7 * h, 0, 100);
     if (pet.walkNeed < 10) pet.happy = clamp(pet.happy - 3 * h, 0, 100);
@@ -600,6 +606,63 @@
   }
 
   /** Avança a simulação de t0 a t1 (ms). Usa passos de 1 min (ou maiores em ausências muito longas). */
+
+  /* ---------------- Pulso de atenção (a cada 6–10 min) ----------------
+   * Garante que o pet "chame" você pelo menos a cada 10 minutos com o app aberto (ou em segundo plano).
+   * O pedido sempre nasce do nível mais carente (o "pilar" mais baixo), nunca é sorteado do nada.
+   * No pulso seguinte, se o nível melhorou (>= +4 ou >= 80) o pedido foi atendido (+2 Afeto);
+   * senão foi ignorado (-2 Afeto, só com o app em uso). Após ausência longa só conta os perdidos, sem castigo extra.
+   * Tudo é guiado por carimbos de tempo (state.pulse.next), então abas em segundo plano e relógio atrasado não quebram. */
+  var PULSE_MIN = 6 * MIN, PULSE_SPAN = 4 * MIN;
+  var PULSE_TEXT = {
+    hunger: '{n} está com fome. Que tal uma refeição?', water: '{n} quer água fresquinha.', energy: '{n} está cansado. Hora de descansar?',
+    hygiene: '{n} está sujinho e quer uma limpeza.', groom: '{n} quer uma escovada no pelo.', health: '{n} não está se sentindo 100%. Cuide bem dele.',
+    vet: 'Está na hora do check-up com o veterinário.', happy: '{n} quer brincar com você!', mind: '{n} está curioso. Converse ou passeie com ele.',
+    affection: '{n} quer carinho e colo.', discipline: '{n} precisa de regras claras. Que tal treinar?', comfort: '{n} está sem conforto. Um cobertor ajuda.',
+    walk: '{n} quer passear!', work: '{n} quer treinar e se sentir útil.',
+    battery: 'A bateria do aparelho está baixa. Conecte o carregador para {n} não ficar fraquinho.'
+  };
+  function pulseTarget(pet, bat) {
+    var lv = levelsOf(pet), best = null, id;
+    if (bat === 'low' || bat === 'critical') return 'battery';
+    for (id in lv) { if (!PULSE_TEXT[id] || id === 'battery') continue; if (id === 'work' && readiness(pet) < 50) continue; if (best === null || lv[id] < lv[best]) best = id; }
+    return best;
+  }
+  function pulseCheck(state, t1, ctx, out) {
+    var pet = state.pet, pu = state.pulse;
+    if (!pu || pet.ended || pet.stage === 'egg') return;
+    var gap = function () { return PULSE_MIN + ctx.rand() * PULSE_SPAN; };
+    if (!pu.next) { pu.next = t1 + gap(); return; }
+    if (t1 < pu.next) return;
+    var missed = Math.floor((t1 - pu.next) / (PULSE_MIN + PULSE_SPAN / 2));
+    if (pet.sleeping) { pu.next = t1 + gap(); return; }
+    var lv = levelsOf(pet), answered = null;
+    if (pu.id && pu.at) {
+      answered = pu.id === 'battery' ? !(ctx.bat === 'low' || ctx.bat === 'critical') : (lv[pu.id] >= pu.lv + 4 || lv[pu.id] >= 80);
+      if (answered) { lvl(pet, 'affection', 2); pu.ans++; }
+      else { pu.ign++; if (!ctx.offline) lvl(pet, 'affection', -2); }
+    }
+    var id = pulseTarget(pet, ctx.bat); if (!id) { pu.next = t1 + gap(); return; }
+    lv = levelsOf(pet);
+    pu.seq++; pu.id = id; pu.lv = id === 'battery' ? 0 : lv[id]; pu.at = t1; pu.text = PULSE_TEXT[id].replace('{n}', pet.name);
+    pu.next = t1 + gap();
+    addLog(state, t1, 'event', pu.text);
+    out.events.push({ k: 'pulse', id: id, text: pu.text, level: Math.round(lv[id] || 0), seq: pu.seq, missed: ctx.offline ? missed : 0, answered: answered });
+  }
+
+  /* ---------------- Bateria do aparelho ----------------
+   * b = { level: 0..1, charging: bool } vindo da Battery API (Chrome). Sem API/desligado: b = null e nada muda.
+   * Estados: critical (<=8%), low (<=20%), charging, full (>=95%), ok. Só age em passos "ao vivo" (sem ausência longa),
+   * porque durante a ausência o app não sabe a carga. */
+  function batState(b) {
+    if (!b || typeof b.level !== 'number' || isNaN(b.level)) return null;
+    var l = clamp(b.level, 0, 1);
+    if (!b.charging && l <= 0.08) return 'critical';
+    if (!b.charging && l <= 0.2) return 'low';
+    if (l >= 0.95) return 'full';
+    if (b.charging) return 'charging';
+    return 'ok';
+  }
   function advance(state, t0, t1, opts) {
     opts = opts || {};
     var out = { events: [], gapMs: Math.max(0, t1 - t0) };
@@ -608,7 +671,7 @@
     if (pet.ended) { state.lastTick = t1; return out; }
     var total = t1 - t0;
     var stepMs = Math.max(MIN, Math.ceil(total / 3000 / MIN) * MIN);
-    var ctx = { rand: opts.rand || Math.random, offline: total > 3 * MIN, t0: t0, t1: t1, tempC: typeof opts.tempC === 'number' ? opts.tempC : null };
+    var ctx = { rand: opts.rand || Math.random, offline: total > 3 * MIN, t0: t0, t1: t1, tempC: typeof opts.tempC === 'number' ? opts.tempC : null, bat: batState(opts.battery) };
     var t = t0;
     while (t < t1 && !state.pet.ended) {
       var dt = Math.min(stepMs, t1 - t);
@@ -616,6 +679,7 @@
       stepOnce(state, t, dt, ctx, out);
     }
     welcomeGift(state, t1, total, ctx.rand, out);
+    pulseCheck(state, t1, ctx, out);
     state.lastTick = t1;
     return out;
   }
@@ -759,6 +823,7 @@
     if (pet.water < 20) return M('hunger', 'thirst', 'Estou com sede!', 2);
     if (pet.hunger < 20) return M('hunger', 'hunger', 'Estou com fome!', 2);
     if (pet.energy < 20 || (night && pet.energy < 55)) return M('sleep', 'sleepy', night ? 'Já é hora de dormir…' : 'Estou cansado…', 2);
+    if (ctx.battery === 'critical') return M('fear', 'battery_crit', 'Bateria quase no fim… estou fraquinho.', 2);
     if (c.dirty) return M('sad', 'dirty', 'Preciso de uma limpeza.', 2);
     if (c.walk) return M('sad', 'walk', 'Quero passear!', 2);
     if (c.lonely) return M('sad', 'lonely', 'Sinto sua falta. Vem aqui?', 2);
@@ -767,8 +832,11 @@
     if (c.vetcare) return M('fear', 'vetcare', 'Faz tempo que não vamos ao veterinário…', 2);
     if (c.train) return M('curious', 'train', 'Quero trabalhar! Vamos treinar?', 2);
     if (pet.happy < 20) return M('sad', 'bored', 'Estou entediado…', 2);
+    if (ctx.battery === 'low') return M('sleep', 'battery_low', 'Bateria baixa… que soninho.', 1);
     if (ctx.env === 'cold' && pet.comfort < 70) return M('cold', 'cold_env', 'Está frio lá fora.', 1);
     if (ctx.env === 'hot') return M('hot', 'hot_env', 'Que calor!', 1);
+    if (ctx.battery === 'charging') return M('joy', 'charging', 'Carregando… que energia boa!', 1);
+    if (ctx.battery === 'full') return M('joy', 'battery_full', 'Bateria cheia! Estou a mil!', 1);
     var h = pet.happy, prev = ctx.prev;
     if (pet.work >= 80 && h >= 55 && readiness(pet) >= 75) return M('joy', 'proud', '', 1);
     if (h >= (prev === 'joy' ? 52 : 62)) return M('joy', 'happy', '', 1);
@@ -975,32 +1043,6 @@
     addLog(state, now, k.indexOf('weather') === 0 ? 'weather' : k.indexOf('battery') === 0 ? 'battery' : 'light', phrase(k, vars));
   }
 
-  /* ---------------- DNA e visitas ---------------- */
-  function makeDna(state) {
-    var p = state.pet;
-    return { a: APP_ID, v: 1, n: p.name, id: p.id, g: state.gen || p.gen, f: p.form, s: p.stage, d: Math.round(p.ageMin / 1440 * 10) / 10, e: state.seen.length, c: p.careMistakes };
-  }
-  function validateDna(o) {
-    if (!o || typeof o !== 'object' || o.a !== APP_ID) throw new Error('Este código não é um DNA de Pingo Retriever.');
-    if (typeof o.id !== 'string' || !/^[a-z0-9]{4,12}$/.test(o.id)) throw new Error('DNA com identificação inválida.');
-    return {
-      id: o.id, n: sanitizeName(o.n) || 'Pingo', g: Math.round(num(o.g, 1, 9999, 1)), f: FORMS[o.f] ? o.f : 'comum',
-      s: STAGES.indexOf(o.s) >= 0 ? o.s : 'baby', d: num(o.d, 0, 9999, 0), e: Math.round(num(o.e, 0, 500, 0)), c: Math.round(num(o.c, 0, 99999, 0))
-    };
-  }
-  function visit(state, now, dna) {
-    var pet = state.pet, b = blocked(pet); if (b) return b;
-    if (dna.id === pet.id) return R(false, 'Esse é o DNA do seu próprio Pingo!', 'curious', 'alert');
-    var f = null; state.friends.forEach(function (x) { if (x.id === dna.id) f = x; });
-    if (f && now - f.at < 6 * HOUR) return R(false, 'Esse amigo já visitou há pouco. Tente mais tarde.', 'curious', 'alert');
-    if (pet.sleeping) return R(false, 'Pingo está dormindo. Receba a visita depois.', 'sleep', 'alert');
-    pet.happy = clamp(pet.happy + 20, 0, 100); pet.stats.visits++; lvl(pet, 'affection', 10); lvl(pet, 'mind', 8);
-    if (f) { f.at = now; f.gen = dna.g; f.form = dna.f; f.name = dna.n; }
-    else { state.friends.push({ id: dna.id, name: dna.n, gen: dna.g, form: dna.f, at: now }); if (state.friends.length > 20) state.friends.shift(); }
-    addLog(state, now, 'visit', phrase('visit', { id: dna.id, vn: dna.n, form: FORMS[dna.f].label, g: dna.g }));
-    return R(true, 'Visita de ' + dna.n + '!', 'joy', 'win');
-  }
-
   /** Renomeia o pet (a qualquer momento). */
   function rename(state, now, raw) {
     var n = sanitizeName(raw);
@@ -1107,6 +1149,9 @@
     out.event = null;
     if (s.event && typeof s.event === 'object' && EVENT_INFO[s.event.k]) out.event = { k: s.event.k, at: num(s.event.at, 0, now + DAY, now), until: num(s.event.until, 0, now + 2 * DAY, now) };
     out.evCd = num(s.evCd, 0, now + 2 * DAY, 0);
+    var pu = s.pulse && typeof s.pulse === 'object' ? s.pulse : {};
+    out.pulse = { next: num(pu.next, 0, now + DAY, 0), seq: Math.round(num(pu.seq, 0, 1e9, 0)), id: PULSE_TEXT[pu.id] ? pu.id : null, lv: num(pu.lv, 0, 100, 0), at: num(pu.at, 0, now + DAY, 0),
+      text: typeof pu.text === 'string' ? pu.text.slice(0, 120) : '', ign: Math.round(num(pu.ign, 0, 1e9, 0)), ans: Math.round(num(pu.ans, 0, 1e9, 0)) };
     var sk = s.streak && typeof s.streak === 'object' ? s.streak : {};
     out.streak = { last: typeof sk.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sk.last) ? sk.last : null, count: Math.round(num(sk.count, 0, 99999, 0)), best: Math.round(num(sk.best, 0, 99999, 0)) };
     out.streak.best = Math.max(out.streak.best, out.streak.count);
@@ -1116,10 +1161,6 @@
       s.seen.slice(0, 500).forEach(function (c) { if (typeof c === 'string' && (!validCodes || validCodes[c])) set[c] = 1; });
       out.seen = Object.keys(set);
     }
-    if (Array.isArray(s.friends)) s.friends.slice(-20).forEach(function (f) {
-      if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !/^[a-z0-9]{4,12}$/.test(f.id)) return;
-      out.friends.push({ id: f.id, name: sanitizeName(f.name) || 'Pingo', gen: Math.round(num(f.gen, 1, 9999, 1)), form: FORMS[f.form] ? f.form : 'comum', at: num(f.at, 0, now + DAY, 0) });
-    });
     var sv = s.save && typeof s.save === 'object' ? s.save : {};
     out.save = {
       date: typeof sv.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sv.date) ? sv.date : null,
@@ -1144,8 +1185,8 @@
     defaultState: defaultState, newPet: newPet, advance: advance, getCalls: getCalls,
     feed: feed, clean: clean, medicine: medicine, discipline: discipline,
     toggleLight: toggleLight, toggleSleep: toggleSleep, canPlay: canPlay, playResult: playResult,
-    blanket: blanket, walk: walk, train: train, LEVELS: LEVELS, levelsOf: levelsOf, overall: overall, readiness: readiness, couple: couple, mood: mood, FINDS: FINDS, EVENT_INFO: EVENT_INFO, claimEvent: claimEvent, touchStreak: touchStreak, fetchPoints: fetchPoints, fetchResult: fetchResult, FETCH_ROUNDS: FETCH_ROUNDS, FETCH_TARGET: FETCH_TARGET, water: water, treat: treat, bath: bath, vet: vet, brush: brush, music: music, hug: hug, talk: talk, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
-    rename: rename, sanitizeName: sanitizeName, makeDna: makeDna, validateDna: validateDna, visit: visit, lastLog: lastLog, daySummary: daySummary, phrase: phrase, sanitize: sanitize, addLog: addLog,
+    blanket: blanket, walk: walk, train: train, LEVELS: LEVELS, levelsOf: levelsOf, overall: overall, readiness: readiness, couple: couple, mood: mood, FINDS: FINDS, EVENT_INFO: EVENT_INFO, claimEvent: claimEvent, pulseCheck: pulseCheck, batState: batState, PULSE_TEXT: PULSE_TEXT, touchStreak: touchStreak, fetchPoints: fetchPoints, fetchResult: fetchResult, FETCH_ROUNDS: FETCH_ROUNDS, FETCH_TARGET: FETCH_TARGET, water: water, treat: treat, bath: bath, vet: vet, brush: brush, music: music, hug: hug, talk: talk, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
+    rename: rename, sanitizeName: sanitizeName, lastLog: lastLog, daySummary: daySummary, phrase: phrase, sanitize: sanitize, addLog: addLog,
     isNight: isNight, localDate: localDate, fmtAge: fmtAge, fmtWeight: fmtWeight, idealWeight: idealWeight
   };
 });
