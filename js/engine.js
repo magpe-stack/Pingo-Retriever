@@ -85,6 +85,7 @@
     hug: ['Ganhou colo e se aconchegou.', '{n} ficou quietinho no colo.'],
     talk: ['Conversaram um pouco e {n} ficou atento.', '{n} inclinou a cabeça ouvindo o tutor.'],
     name: ['Agora atende por {n}.', 'O tutor escolheu o nome: {n}.', 'Registrado na carteirinha como {n}.'],
+    dream: ['Acordou lembrando de um sonho: corria atrás de uma bola gigante.', '{n} sonhou com um campo cheio de ossos.', 'Teve um sonho bom e acordou sorrindo.', 'Sonhou que voava de orelhas abertas.'],
     gen: ['Um novo ovo apareceu — Geração {g}.', 'Geração {g} começou com um ovo novo.'],
     pet: ['Ganhou carinho e fechou os olhinhos.', 'Derreteu com o carinho.', 'Pediu mais cafuné.'],
     visit: ['Recebeu a visita de {vn} (#{id}, {form}, Geração {g}).', 'Brincou com {vn} (#{id}, {form}).'],
@@ -135,6 +136,7 @@
     return {
       v: FORMAT_VERSION, lastTick: now, gen: 1,
       pet: newPet(now, 1), log: [], history: [], seen: [], friends: [],
+      finds: {}, event: null, evCd: 0, streak: { last: null, count: 0, best: 0 }, firstAt: now, bdayYear: 0,
       save: { date: null, at: 0, rev: 0 }
     };
   }
@@ -213,6 +215,7 @@
     if (want !== pet.stage && STAGES.indexOf(want) > STAGES.indexOf(pet.stage)) evolve(state, t, want, rand, out);
     if (pet.ageMin >= LIFESPAN_MIN) { endPet(state, t, 'age', out); return; }
 
+    rollEvent(state, t, dt, ctx, out);
     var night = isNight(t);
     if (!night) pet.stayAwake = false;
 
@@ -227,6 +230,7 @@
       pet.sleeping = false; pet.blanket = false;
       addLog(state, t, 'wake', phrase('wake', null, rand));
       out.events.push({ k: 'wake' });
+      dreamOnWake(state, t, rand, out);
     }
 
     var f = FORMS[pet.form] || FORMS.comum;
@@ -326,6 +330,123 @@
     pet.careDt += dt / MIN;
   }
 
+  /* ---------------- Eventos raros, achados e fidelidade ---------------- */
+  var FINDS = {
+    osso:     { ico: '🦴', name: 'Osso antigo',        w: 40 },
+    moeda:    { ico: '🪙', name: 'Moeda de ouro',      w: 30 },
+    concha:   { ico: '🐚', name: 'Concha rosada',      w: 15 },
+    pena:     { ico: '🪶', name: 'Pena misteriosa',    w: 10 },
+    gema:     { ico: '💎', name: 'Gema brilhante',     w: 5 },
+    arco:     { ico: '🌈', name: 'Arco-íris',          w: 0 },
+    estrela:  { ico: '🌠', name: 'Pedido à estrela',   w: 0 },
+    carta:    { ico: '💌', name: 'Carta de amigo',     w: 0 },
+    bolo:     { ico: '🎂', name: 'Bolo de aniversário', w: 0 },
+    sonho:    { ico: '💭', name: 'Sonho bom',          w: 0 },
+    medalha:  { ico: '🏅', name: 'Medalha de fidelidade', w: 0 }
+  };
+  var EVENT_INFO = {
+    treasure: { ico: '⛏️', label: 'Cavar',            text: 'Farejou algo enterrado no quintal!', ms: 15 * MIN },
+    rainbow:  { ico: '🌈', label: 'Admirar',           text: 'Apareceu um arco-íris!',            ms: 15 * MIN },
+    star:     { ico: '🌠', label: 'Fazer um pedido',   text: 'Uma estrela cadente cruzou o céu!', ms: 10 * MIN },
+    gift:     { ico: '🎁', label: 'Abrir',             text: 'Chegou um presente misterioso!',    ms: 30 * MIN },
+    birthday: { ico: '🎂', label: 'Soprar a vela',     text: 'Hoje é dia de festa: aniversário do seu Pingo!', ms: 12 * HOUR }
+  };
+  var EVENT_COOLDOWN = 90 * MIN;
+  var EVENT_RATE = { treasure: 0.12, rainbow: 0.06, star: 0.15, gift: 0.1 };   // chances por hora, quando as condições servem
+
+  function pickFind(rand) {
+    var ids = Object.keys(FINDS).filter(function (k) { return FINDS[k].w > 0; }), tot = 0, i;
+    ids.forEach(function (k) { tot += FINDS[k].w; });
+    var r = (rand || Math.random)() * tot;
+    for (i = 0; i < ids.length; i++) { r -= FINDS[ids[i]].w; if (r < 0) return ids[i]; }
+    return ids[0];
+  }
+  function addFind(state, id) {
+    var isNew = !state.finds[id]; state.finds[id] = Math.min(9999, (state.finds[id] || 0) + 1);
+    return isNew;
+  }
+  function spawnEvent(state, t, kind, out) {
+    var info = EVENT_INFO[kind];
+    state.event = { k: kind, at: t, until: t + info.ms };
+    state.evCd = t + EVENT_COOLDOWN;
+    addLog(state, t, 'event', info.text);
+    if (out) out.events.push({ k: 'event', kind: kind, text: info.text });
+  }
+  function rollEvent(state, t, dt, ctx, out) {
+    var pet = state.pet, ev = state.event;
+    if (ev && t >= ev.until) { state.event = null; ev = null; }       // perdeu: some sem castigo
+    if (ev || pet.ended || pet.stage === 'egg' || pet.sleeping || t < state.evCd) return;
+    if (ctx.t1 - t > 12 * MIN) return;                                 // ausência longa: só reage no fim, para o evento ainda estar de pé
+    // aniversário (data real)
+    var d = new Date(t), y = d.getFullYear(), f = new Date(state.firstAt || t);
+    if (y > f.getFullYear() && d.getMonth() === f.getMonth() && d.getDate() === f.getDate() && state.bdayYear !== y) {
+      state.bdayYear = y; spawnEvent(state, t, 'birthday', out); return;
+    }
+    var h = d.getHours(), day = h >= 7 && h < 17, dusk = h >= 19 || h < 6, k, r = ctx.rand(), acc = 0;
+    var ok = { treasure: day, rainbow: day, star: dusk, gift: true };
+    for (k in EVENT_RATE) {
+      if (!ok[k]) continue;
+      acc += 1 - Math.exp(-EVENT_RATE[k] * (dt / HOUR));
+      if (r < acc) { spawnEvent(state, t, k, out); return; }
+    }
+  }
+  /** Quem volta depois de 1 h ou mais pode encontrar um presente à espera. */
+  function welcomeGift(state, t1, total, rand, out) {
+    var pet = state.pet;
+    if (total < HOUR || state.event || pet.ended || pet.stage === 'egg' || pet.sleeping || t1 < state.evCd) return;
+    if (rand() < 0.3) spawnEvent(state, t1, 'gift', out);
+  }
+  function dreamOnWake(state, t, rand, out) {
+    if (rand() > 0.4) return;
+    var pet = state.pet, msg = phrase('dream', { n: pet.name }, rand);
+    pet.happy = clamp(pet.happy + 4, 0, 100);
+    addFind(state, 'sonho');
+    addLog(state, t, 'dream', msg);
+    out.events.push({ k: 'dream', text: msg });
+  }
+  /** Reclama o evento pendente. */
+  function claimEvent(state, now, rand) {
+    rand = rand || Math.random;
+    var pet = state.pet, ev = state.event, b = blocked(pet); if (b) return b;
+    if (!ev) return R(false, 'Nada para ver agora.', 'curious', 'alert');
+    if (now >= ev.until) { state.event = null; return R(false, 'Perdeu a chance, ficou para a próxima.', 'sad', 'alert'); }
+    if (pet.sleeping) return R(false, 'Shhh… está dormindo.', 'sleep', 'alert');
+    var kind = ev.k, find = null, msg, emo = 'joy', snd = 'win';
+    state.event = null; state.evCd = Math.max(state.evCd, now + EVENT_COOLDOWN / 2);
+    if (kind === 'treasure') {
+      find = pickFind(rand); pet.happy = clamp(pet.happy + 12, 0, 100); pet.energy = clamp(pet.energy - 4, 0, 100);
+      msg = 'Cavou e achou: ' + FINDS[find].name + '!'; emo = 'surprise';
+    } else if (kind === 'rainbow') {
+      find = 'arco'; pet.happy = clamp(pet.happy + 14, 0, 100); msg = 'Que arco-íris lindo!';
+    } else if (kind === 'star') {
+      find = 'estrela'; pet.happy = clamp(pet.happy + 10, 0, 100); pet.health = clamp(pet.health + 5, 0, 100); msg = 'Fez um pedido à estrela.';
+    } else if (kind === 'gift') {
+      var roll = rand();
+      pet.happy = clamp(pet.happy + 10, 0, 100); pet.hunger = clamp(pet.hunger + 12, 0, 100);
+      find = roll < 0.35 ? 'carta' : pickFind(rand); msg = 'No presente havia: ' + FINDS[find].name + '!'; emo = 'surprise';
+    } else {
+      find = 'bolo'; pet.happy = clamp(pet.happy + 25, 0, 100); pet.hunger = clamp(pet.hunger + 20, 0, 100); msg = 'Parabéns! Feliz aniversário!';
+    }
+    var isNew = addFind(state, find);
+    addLog(state, now, 'find', pet.name + ' guardou na coleção: ' + FINDS[find].name + (isNew ? ' (novo!)' : '') + '.');
+    var res = R(true, msg, emo, snd); res.find = { id: find, ico: FINDS[find].ico, name: FINDS[find].name, isNew: isNew }; res.kind = kind;
+    return res;
+  }
+  /** Dias seguidos abrindo o app (data local). Devolve { count, up, milestone } ou null. */
+  function touchStreak(state, now, rand) {
+    var s = state.streak, today = localDate(now);
+    if (s.last === today) return null;
+    var yesterday = localDate(now - DAY), prevOk = s.last === yesterday;
+    s.count = prevOk ? s.count + 1 : 1; s.last = today; s.best = Math.max(s.best, s.count);
+    var ms = [3, 7, 14, 30].indexOf(s.count) >= 0 ? s.count : 0;
+    if (s.count > 1) addLog(state, now, 'streak', s.count + ' dias seguidos juntos!');
+    if (ms) {
+      addFind(state, 'medalha');
+      if (!state.event && !state.pet.ended && state.pet.stage !== 'egg') spawnEvent(state, now, 'gift');
+    }
+    return { count: s.count, up: s.count > 1, milestone: ms };
+  }
+
   /** Avança a simulação de t0 a t1 (ms). Usa passos de 1 min (ou maiores em ausências muito longas). */
   function advance(state, t0, t1, opts) {
     opts = opts || {};
@@ -335,13 +456,14 @@
     if (pet.ended) { state.lastTick = t1; return out; }
     var total = t1 - t0;
     var stepMs = Math.max(MIN, Math.ceil(total / 3000 / MIN) * MIN);
-    var ctx = { rand: opts.rand || Math.random, offline: total > 3 * MIN, t0: t0, tempC: typeof opts.tempC === 'number' ? opts.tempC : null };
+    var ctx = { rand: opts.rand || Math.random, offline: total > 3 * MIN, t0: t0, t1: t1, tempC: typeof opts.tempC === 'number' ? opts.tempC : null };
     var t = t0;
     while (t < t1 && !state.pet.ended) {
       var dt = Math.min(stepMs, t1 - t);
       t += dt;
       stepOnce(state, t, dt, ctx, out);
     }
+    welcomeGift(state, t1, total, ctx.rand, out);
     state.lastTick = t1;
     return out;
   }
@@ -748,7 +870,7 @@
   }
 
   /* ---------------- Validação de arquivo ---------------- */
-  var LOG_KINDS = ['birth', 'evolve', 'sleep', 'wake', 'poop', 'sick', 'tantrum', 'mistake', 'meal', 'snack', 'clean', 'heal', 'pill', 'discipline', 'game', 'end', 'gen', 'load', 'save', 'pet', 'visit', 'shake', 'sound', 'weather', 'battery', 'light', 'name', 'blanket', 'walk', 'fetch', 'water', 'treat', 'bath', 'vet', 'brush', 'music', 'hug', 'talk'];
+  var LOG_KINDS = ['birth', 'evolve', 'sleep', 'wake', 'poop', 'sick', 'tantrum', 'mistake', 'meal', 'snack', 'clean', 'heal', 'pill', 'discipline', 'game', 'end', 'gen', 'load', 'save', 'pet', 'visit', 'shake', 'sound', 'weather', 'battery', 'light', 'name', 'blanket', 'walk', 'fetch', 'water', 'treat', 'bath', 'vet', 'brush', 'music', 'hug', 'talk', 'event', 'find', 'dream', 'streak', 'birthday'];
   var CAUSES = ['age', 'sick', 'neglect'];
 
   /** Constrói um estado limpo a partir de dados não confiáveis. Lança Error com mensagem em PT-BR se inválido. */
@@ -812,6 +934,17 @@
         at: num(e.at, 0, now + DAY, now), stage: STAGES.indexOf(e.stage) >= 0 ? e.stage : 'baby'
       });
     });
+    out.finds = {};
+    if (s.finds && typeof s.finds === 'object' && !Array.isArray(s.finds)) Object.keys(FINDS).forEach(function (k) {
+      var n = Math.round(num(s.finds[k], 0, 9999, 0)); if (n > 0) out.finds[k] = n;
+    });
+    out.event = null;
+    if (s.event && typeof s.event === 'object' && EVENT_INFO[s.event.k]) out.event = { k: s.event.k, at: num(s.event.at, 0, now + DAY, now), until: num(s.event.until, 0, now + 2 * DAY, now) };
+    out.evCd = num(s.evCd, 0, now + 2 * DAY, 0);
+    var sk = s.streak && typeof s.streak === 'object' ? s.streak : {};
+    out.streak = { last: typeof sk.last === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sk.last) ? sk.last : null, count: Math.round(num(sk.count, 0, 99999, 0)), best: Math.round(num(sk.best, 0, 99999, 0)) };
+    out.streak.best = Math.max(out.streak.best, out.streak.count);
+    out.firstAt = num(s.firstAt, 0, now, Math.min(now, pet.bornAt || now)); out.bdayYear = Math.round(num(s.bdayYear, 0, 9999, 0));
     if (Array.isArray(s.seen)) {
       var set = {};
       s.seen.slice(0, 500).forEach(function (c) { if (typeof c === 'string' && (!validCodes || validCodes[c])) set[c] = 1; });
@@ -845,7 +978,7 @@
     defaultState: defaultState, newPet: newPet, advance: advance, getCalls: getCalls,
     feed: feed, clean: clean, medicine: medicine, discipline: discipline,
     toggleLight: toggleLight, toggleSleep: toggleSleep, canPlay: canPlay, playResult: playResult,
-    blanket: blanket, walk: walk, mood: mood, fetchPoints: fetchPoints, fetchResult: fetchResult, FETCH_ROUNDS: FETCH_ROUNDS, FETCH_TARGET: FETCH_TARGET, water: water, treat: treat, bath: bath, vet: vet, brush: brush, music: music, hug: hug, talk: talk, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
+    blanket: blanket, walk: walk, mood: mood, FINDS: FINDS, EVENT_INFO: EVENT_INFO, claimEvent: claimEvent, touchStreak: touchStreak, fetchPoints: fetchPoints, fetchResult: fetchResult, FETCH_ROUNDS: FETCH_ROUNDS, FETCH_TARGET: FETCH_TARGET, water: water, treat: treat, bath: bath, vet: vet, brush: brush, music: music, hug: hug, talk: talk, hatchTap: hatchTap, newGeneration: newGeneration, stroke: stroke, shaken: shaken, soundReact: soundReact, note: note,
     rename: rename, sanitizeName: sanitizeName, makeDna: makeDna, validateDna: validateDna, visit: visit, lastLog: lastLog, daySummary: daySummary, phrase: phrase, sanitize: sanitize, addLog: addLog,
     isNight: isNight, localDate: localDate, fmtAge: fmtAge, fmtWeight: fmtWeight, idealWeight: idealWeight
   };

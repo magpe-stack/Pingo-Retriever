@@ -70,6 +70,8 @@
           </div>
           <div class="poops" id="poops" aria-hidden="true"></div>
         </div>
+        <div class="event-fx" id="eventFx" aria-hidden="true"></div>
+        <button type="button" class="event-btn" id="eventBtn" hidden><span id="eventIco" aria-hidden="true"></span><span id="eventLabel"></span></button>
         <div class="bubble" id="bubble" hidden></div>
         <div class="hearts" id="hearts" aria-hidden="true"></div>
         <div class="dark-overlay" aria-hidden="true"></div>
@@ -261,6 +263,10 @@
 <dialog id="dlgAlbum" class="sheet" aria-labelledby="tAlbum">
   <div class="sheet-head"><h2 id="tAlbum">Álbum de emoções</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
   <div class="sheet-body">
+    <h3>Coleção de achados <small id="findsCount"></small></h3>
+    <div class="finds" id="findsGrid"></div>
+    <p class="hint">Achados vêm de eventos raros: tesouros, arco-íris, estrelas cadentes, presentes e aniversário. Fique de olho no botão que aparece na tela.</p>
+    <h3>Emoções</h3>
     <p class="hint" id="albumHint"></p>
     <div id="albumGroups"></div>
   </div>

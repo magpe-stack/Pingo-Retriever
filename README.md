@@ -94,6 +94,17 @@ O jogo oficial da raça: na gaveta **Diversão**, toque em **Busca do Retriever*
 - Fim do jogo: felicidade sobe conforme os pontos, gasta energia e fome, entra no diário e guarda o melhor placar. O **Pega-Bola** continua na mesma gaveta.
 - Com "reduzir movimento" ligado, as corridas são quase instantâneas.
 
+## Novidades da v1.2 (etapa 6) — eventos raros e fidelidade
+- **Eventos raros** (um botão aparece na tela, com um efeito no cenário):
+  - ⛏️ **Tesouro enterrado** (de dia): cavar rende um achado (osso antigo, moeda, concha, pena ou gema).
+  - 🌈 **Arco-íris** (de dia). 🌠 **Estrela cadente** (fim de tarde e noite). 🎁 **Presente misterioso**.
+  - 🎂 **Aniversário**: acontece na data real em que você começou a jogar, a cada ano.
+  - 💭 **Sonho** ao acordar, às vezes, com uma frase no diário.
+- **Raros de verdade:** no máximo um evento a cada 90 min, e cada um some se você não reagir a tempo (15 a 30 min), sem castigo. Quem volta depois de 1 h ou mais pode encontrar um presente à espera. Tudo funciona offline.
+- **Coleção de achados:** 11 itens, no topo do Álbum. Os não encontrados aparecem como "???".
+- **Fidelidade:** dias seguidos abrindo o app (data local). Se um dia passar em branco, a contagem recomeça. Nos dias 3, 7, 14 e 30 vêm uma medalha e um presente. A carteirinha mostra a sequência atual, a melhor e quantos achados você tem.
+- O save guarda a coleção, a sequência e o evento pendente. Saves antigos abrem normalmente.
+
 ## Novidades da v1.1
 **Tela única:** o app usa `100dvh` e nunca rola (vertical ou horizontal), de 320x568 a 1920x1080, em retrato e paisagem. Status, diário, álbum, compartilhar e ajustes ficam no menu ☰ (gavetas que abrem sobre a tela).
 

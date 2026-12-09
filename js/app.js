@@ -30,7 +30,7 @@
   function ct(k) { return (CALL_TEXT[k] || '').replace(/Pingo/g, state.pet.name || 'Pingo'); }
   var CALL_ICON = { hunger: '🍖', happy: '🎾', dirty: '💩', sick: '🤒', tantrum: '💢', sleepy: '😴', light: '💡', cold: '🥶', walk: '🦮' };
   var CAUSE_TEXT = { age: 'velhice — foi brincar nas estrelas', sick: 'doença', neglect: 'falta de cuidados' };
-  var EVENT_TEXT = { hatch: 'nasceu', evolve: 'evoluiu', sleep: 'dormiu', wake: 'acordou', poop: 'fez cocô', sick: 'ficou doente', tantrum: 'fez birra', end: 'partiu' };
+  var EVENT_TEXT = { event: 'chegou uma surpresa', dream: 'teve um sonho', hatch: 'nasceu', evolve: 'evoluiu', sleep: 'dormiu', wake: 'acordou', poop: 'fez cocô', sick: 'ficou doente', tantrum: 'fez birra', end: 'partiu' };
   var STAGE_SCALE = { egg: 1, baby: 0.62, child: 0.78, teen: 0.92, adult: 1.05, senior: 0.98 };
 
   // Subconjuntos dos mesmos 108 emojis para contextos específicos (tontura, calor, frio).
@@ -298,6 +298,7 @@
     refs.pet.dataset.form = p.form;
     refs.pet.style.setProperty('--pet-scale', STAGE_SCALE[p.stage] || 1);
     applyScene();
+    updateEvent();
     refs.egg.hidden = !egg;
     if (egg) { refs.petImg.hidden = true; refs.petFallback.hidden = true; }
     refs.pet.setAttribute('aria-label', egg ? 'Ovo de ' + p.name : 'Pingo Retriever ' + p.name + ', ' + E.STAGE_INFO[p.stage].label.toLowerCase());
@@ -599,6 +600,8 @@
   function handleEvents(evs) {
     evs.forEach(function (e) {
       switch (e.k) {
+        case 'event': A.play('alert'); vibrate([40, 40, 40]); say(e.text, { emotion: 'surprise', ms: 4500 }); setAnim('hop', 900); break;
+        case 'dream': say('💭 ' + e.text, { emotion: 'joy', ms: 5000 }); break;
         case 'hatch': A.play('hatch'); vibrate([100, 60, 100]); setAnim('evolve', 1700); refs.pet.style.setProperty('--x', '0px'); say('Eu nasci! 🎉', { emotion: 'surprise', ms: 4000 }); break;
         case 'evolve': A.play('evolve'); vibrate([100, 60, 100, 60, 200]); setAnim('evolve', 1700); say('Evoluí: ' + E.STAGE_INFO[e.stage].label + '!', { emotion: 'surprise', ms: 4500 }); toast('✨ Pingo evoluiu para ' + E.STAGE_INFO[e.stage].label + '!'); break;
         case 'sleep': A.play('sleep'); say('Zzz…', { emotion: 'sleep', ms: 2500 }); break;
@@ -620,6 +623,54 @@
     } else {
       keys.forEach(notifyCall);
     }
+  }
+
+  /* ---------------- Eventos raros, achados e sequência de dias ---------------- */
+  var lastEventKey = '';
+  function updateEvent() {
+    var ev = state.event, now = Date.now(), p = state.pet, btn = $('#eventBtn'), fx = $('#eventFx');
+    if (ev && now >= ev.until) { state.event = null; ev = null; persist(); }
+    var key = ev ? ev.k + ev.at : '';
+    if (ev && !p.ended && p.stage !== 'egg') {
+      var info = E.EVENT_INFO[ev.k];
+      if (key !== lastEventKey) {
+        $('#eventIco').textContent = info.ico; $('#eventLabel').textContent = info.label;
+        fx.dataset.kind = ev.k; fx.textContent = ''; fx.appendChild(el('span', null, ev.k === 'treasure' ? '🕳️' : ev.k === 'gift' ? '🎁' : ev.k === 'birthday' ? '🎂' : ev.k === 'star' ? '🌠' : ''));
+        refs.screen.dataset.event = ev.k; btn.setAttribute('aria-label', info.text + ' ' + info.label);
+      }
+      btn.hidden = false; btn.disabled = !!p.sleeping;
+    } else {
+      btn.hidden = true; fx.textContent = ''; delete fx.dataset.kind; delete refs.screen.dataset.event;
+    }
+    lastEventKey = key;
+  }
+  function claimEvent() {
+    A.unlock(); tick();
+    var r = E.claimEvent(state, Date.now());
+    react(r);
+    if (r.ok) {
+      spawnHearts(); vibrate([30, 40, 30, 40, 60]);
+      if (r.find) toast(r.find.ico + ' ' + r.find.name + (r.find.isNew ? ' · novo na coleção!' : ' · +1 na coleção'), { ms: 5000 });
+    }
+    persist(); render(); refreshMood(true);
+  }
+  function checkStreak() {
+    var s = E.touchStreak(state, Date.now());
+    if (!s) return;
+    if (s.milestone) { A.play('win'); toast('🏅 ' + s.count + ' dias seguidos! Ganhou uma medalha e um presente.', { ms: 7000 }); }
+    else if (s.up) toast('🔥 ' + s.count + ' dias seguidos com ' + state.pet.name + '!', { ms: 4500 });
+    persist();
+  }
+  function fillFinds() {
+    var g = $('#findsGrid'); g.textContent = '';
+    var ids = Object.keys(E.FINDS), have = 0;
+    ids.forEach(function (id) {
+      var f = E.FINDS[id], n = state.finds[id] || 0; if (n) have++;
+      var d = el('div', 'find' + (n ? '' : ' locked'));
+      d.appendChild(el('span', 'fi', n ? f.ico : '❔')); d.appendChild(el('b', null, n ? f.name : '???')); d.appendChild(el('span', null, n ? '×' + n : 'não achado'));
+      g.appendChild(d);
+    });
+    $('#findsCount').textContent = have + '/' + ids.length;
   }
 
   function welcomeBack(res, before) {
@@ -676,6 +727,7 @@
     if (id === 'dlgDiary') fillDiary();
     if (id === 'dlgAlbum') fillAlbum();
     if (id === 'dlgCard') fillCard();
+    if (id === 'dlgAlbum') fillFinds();
     if (id === 'dlgAbout') $('#appVersion2').textContent = APP_VERSION;
     if (id === 'dlgSettings') syncSettingsUI();
     d.showModal();
@@ -691,6 +743,8 @@
     row('Estágio', E.STAGE_INFO[p.stage].label);
     row('Forma', p.stage === 'egg' ? '—' : E.FORMS[p.form].label);
     row('Idade', p.stage === 'egg' ? 'ainda no ovo' : E.fmtAge(p.ageMin));
+    row('Dias seguidos', (state.streak.count || 0) + ' (melhor: ' + (state.streak.best || 0) + ')');
+    row('Coleção', Object.keys(state.finds).length + ' de ' + Object.keys(E.FINDS).length + ' achados');
     $('#nameInput').value = p.named ? p.name : '';
     $('#nameInput').placeholder = p.name;
   }
@@ -1029,6 +1083,7 @@
       d.addEventListener('close', function () { if (d.id === 'dlgShare') stopScanUI(); if (opener && opener.focus && d.id !== 'dlgConfirm') try { opener.focus(); } catch (e) { /* ok */ } });
     });
     $('#nameForm').addEventListener('submit', submitName);
+    $('#eventBtn').addEventListener('click', claimEvent);
     $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('dialog').close(); }); });
     $('#btnMute').addEventListener('click', function () { setMute(!settings.mute); });
     $('#optMute').addEventListener('change', function (e) { setMute(e.target.checked); });
@@ -1069,9 +1124,9 @@
     document.addEventListener('pointerdown', unlock);
 
     // Primeiro estado: simula o tempo offline e mostra
-    tick(); render(); persist(); refreshMood('hard');
+    tick(); checkStreak(); render(); persist(); refreshMood('hard');
     setInterval(function () {
-      tick(); render();
+      tick(); checkStreak(); render();
       if (Date.now() - lastAutosave > 10000) persist();
     }, 1000);
     setInterval(function () { if (!game.active) refreshMood(false); }, 3000);
