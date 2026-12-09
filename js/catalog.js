@@ -1,4 +1,4 @@
-/* Catálogo dos 108 emojis animados, agrupados por emoção. Gerado a partir da especificação. */
+/* Catálogo dos 107 emojis animados, agrupados por emoção. Gerado a partir da especificação. */
 (function (root) {
   'use strict';
   var GROUPS = [
@@ -35,7 +35,6 @@
       "1f602",
       "1f606",
       "1f61b",
-      "1f61c",
       "1f61d",
       "1f643",
       "1f920",

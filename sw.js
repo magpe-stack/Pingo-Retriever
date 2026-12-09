@@ -3,7 +3,7 @@
  *  - Emojis animados (assets/*.webp, ~54 MB no total): NÃO entram no pré-cache; são guardados sob demanda
  *    (cache-first) e pelo download em segundo plano feito pela página. Cache separado e sem versão (assets congelados).
  */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const CORE_CACHE = 'pingo-core-v' + VERSION;
 const ASSET_CACHE = 'pingo-emoji-v1'; // mesmo nome usado em js/app.js
 const CORE = [

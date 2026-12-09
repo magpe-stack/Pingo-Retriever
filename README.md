@@ -14,7 +14,7 @@ tests/ testes do motor (Node, sem navegador)   LICENSE (MIT)   NOTICE.md (crédi
 ```
 Para montar `assets/` a partir dos seus zips: `python3 tools/montar_assets.py 1.zip 2.zip 3.zip`.
 
-Observação: `emoji_u1f61c_2d.webp` (😜) não veio nos zips. O app usa o emoji Unicode no lugar; se você colocar o arquivo em `assets/`, ele passa a ser usado automaticamente. Arquivos como `emoji_u1f601_2d (1).webp` foram renomeados sem o " (1)".
+Observação: o catálogo tem 107 emojis (o 😜 foi retirado na v1.3). O app não baixa emojis por conta própria: eles vêm da pasta `assets/` do site e o Service Worker guarda cada um no cache na primeira vez em que aparece. Arquivos como `emoji_u1f601_2d (1).webp` foram renomeados sem o " (1)".
 
 ## Testar localmente
 ```

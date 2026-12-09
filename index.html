@@ -47,14 +47,9 @@
     </div>
   </header>
 
-  <div class="statusline" role="status">
-    <span class="chip" id="netChip">● Online</span>
-    <span class="chip" id="saveChip" title="Último salvamento automático">💾 —</span>
-    <span class="chip" id="cacheChip" hidden></span>
-    <span class="chip" id="battChip" hidden></span>
-    <span class="chip" id="tempChip" hidden></span>
-    <span class="chip live" id="micChip" hidden title="Microfone ativo: som analisado só no aparelho" aria-label="Microfone ativo">🎙️</span>
-  </div>
+  <button type="button" class="panel-btn" id="btnPanel" data-open="dlgPanel" aria-label="Abrir o painel de informações">
+    <span id="panelSummary" role="status">● Online</span><span class="pc-more" aria-hidden="true">Painel ▸</span>
+  </button>
 
   <main class="main">
     <section class="device" aria-label="Tela do Pingo">
@@ -106,6 +101,7 @@
       <div class="meter" data-stat="hygiene" title="Higiene"><div class="meter-top"><span aria-hidden="true">🫧</span><span class="m-name">Higiene</span><b id="v-hygiene">0</b></div><div class="bar" role="meter" aria-label="Higiene" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
       <div class="meter" data-stat="health" title="Saúde"><div class="meter-top"><span aria-hidden="true">❤️</span><span class="m-name">Saúde</span><b id="v-health">0</b></div><div class="bar" role="meter" aria-label="Saúde" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
       <div class="meter" data-stat="discipline" title="Disciplina"><div class="meter-top"><span aria-hidden="true">📏</span><span class="m-name">Disciplina</span><b id="v-discipline">0</b></div><div class="bar" role="meter" aria-label="Disciplina" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+      <button type="button" class="lv-btn" id="btnLevels" data-open="dlgLevels" aria-label="Ver todos os níveis do pet"><span class="lv-ico" aria-hidden="true">📊</span><span class="lv-txt">Todos os níveis</span><span class="lv-sum" id="lvSum"></span></button>
     </section>
 
     <section class="actions" aria-label="Ações">
@@ -146,26 +142,27 @@
     <div class="drawer-grid" data-cat="feed" hidden>
       <button type="button" class="act" data-act="meal" data-call="hunger"><span class="ico" aria-hidden="true">🍖</span><span>Refeição</span></button>
       <button type="button" class="act" data-act="snack"><span class="ico" aria-hidden="true">🍪</span><span>Lanche</span></button>
-      <button type="button" class="act" data-act="water"><span class="ico" aria-hidden="true">💧</span><span>Água</span></button>
+      <button type="button" class="act" data-act="water" data-call="thirst"><span class="ico" aria-hidden="true">💧</span><span>Água</span></button>
       <button type="button" class="act" data-act="treat"><span class="ico" aria-hidden="true">🦴</span><span>Petisco de treino</span></button>
     </div>
     <div class="drawer-grid" data-cat="care" hidden>
       <button type="button" class="act" data-act="clean" data-call="dirty"><span class="ico" aria-hidden="true">🧼</span><span>Limpar cocô</span></button>
       <button type="button" class="act" data-act="bath"><span class="ico" aria-hidden="true">🛁</span><span>Banho</span></button>
       <button type="button" class="act" data-act="medicine" data-call="sick"><span class="ico" aria-hidden="true">💊</span><span>Remédio</span></button>
-      <button type="button" class="act" data-act="vet" data-call="sick"><span class="ico" aria-hidden="true">🩺</span><span>Veterinário</span></button>
-      <button type="button" class="act" data-act="brush"><span class="ico" aria-hidden="true">🪮</span><span>Escovar</span></button>
+      <button type="button" class="act" data-act="vet" data-call="sick vetcare"><span class="ico" aria-hidden="true">🩺</span><span>Veterinário</span></button>
+      <button type="button" class="act" data-act="brush" data-call="groom"><span class="ico" aria-hidden="true">🪮</span><span>Escovar</span></button>
     </div>
     <div class="drawer-grid" data-cat="love" hidden>
       <button type="button" class="act" data-act="pet"><span class="ico" aria-hidden="true">🤚</span><span>Carinho</span></button>
       <button type="button" class="act" data-act="blanket" data-call="cold"><span class="ico" aria-hidden="true">🛏️</span><span>Cobertor</span></button>
       <button type="button" class="act" data-act="music"><span class="ico" aria-hidden="true">🎵</span><span>Música</span></button>
-      <button type="button" class="act" data-act="hug"><span class="ico" aria-hidden="true">🤗</span><span>Colo</span></button>
-      <button type="button" class="act" data-act="talk"><span class="ico" aria-hidden="true">💬</span><span>Conversar</span></button>
+      <button type="button" class="act" data-act="hug" data-call="lonely"><span class="ico" aria-hidden="true">🤗</span><span>Colo</span></button>
+      <button type="button" class="act" data-act="talk" data-call="bored"><span class="ico" aria-hidden="true">💬</span><span>Conversar</span></button>
     </div>
     <div class="drawer-grid" data-cat="fun" hidden>
       <button type="button" class="act" data-act="fetch" data-call="happy"><span class="ico" aria-hidden="true">🦴</span><span>Busca do Retriever</span></button>
       <button type="button" class="act" data-act="play"><span class="ico" aria-hidden="true">🎾</span><span>Pega-Bola</span></button>
+      <button type="button" class="act" data-act="train" data-call="train"><span class="ico" aria-hidden="true">🛡️</span><span>Treinar</span></button>
       <button type="button" class="act" data-act="walk" data-call="walk"><span class="ico" aria-hidden="true">🦮</span><span>Passear</span></button>
     </div>
     <div class="drawer-grid" data-cat="routine" hidden>
@@ -174,6 +171,32 @@
       <button type="button" class="act" data-act="discipline" data-call="tantrum"><span class="ico" aria-hidden="true">🗣️</span><span>Disciplinar</span></button>
       <button type="button" class="act" data-act="name"><span class="ico" aria-hidden="true">🪪</span><span>Nome e carteirinha</span></button>
     </div>
+  </div>
+</dialog>
+
+<!-- Painel de informações (as antigas pílulas, em tamanho confortável) -->
+<dialog id="dlgPanel" class="sheet" aria-labelledby="tPanel">
+  <div class="sheet-head"><h2 id="tPanel">Painel de informações</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body">
+    <div class="pcards">
+      <section class="pcard"><h3>Conexão</h3><div class="pc-val"><span class="chip" id="netChip">● Online</span></div><p class="pc-note">Sem internet o Pingo continua vivo. Só o clima deixa de atualizar.</p></section>
+      <section class="pcard"><h3>Salvamento</h3><div class="pc-val"><span class="chip" id="saveChip" title="Último salvamento automático">💾 —</span></div><p class="pc-note">Salvo sozinho neste aparelho. Para backup, use Ajustes › Salvar.</p></section>
+      <section class="pcard"><h3>Bateria</h3><div class="pc-val"><span class="chip" id="battChip" hidden></span><span class="pc-na">indisponível ou desligada</span></div><p class="pc-note">Pingo reage à carga do aparelho (Chrome). Liga em Ajustes › Sensores.</p></section>
+      <section class="pcard"><h3>Clima</h3><div class="pc-val"><span class="chip" id="tempChip" hidden></span><span class="pc-na">desligado</span></div><p class="pc-note">Temperatura e chuva reais da sua região, quando você permitir.</p></section>
+      <section class="pcard"><h3>Microfone</h3><div class="pc-val"><span class="chip live" id="micChip" hidden title="Microfone ativo: som analisado só no aparelho" aria-label="Microfone ativo">🎙️ ativo</span><span class="pc-na">desligado</span></div><p class="pc-note">Quando ligado, o som é analisado só no aparelho. Nunca é gravado.</p></section>
+      <section class="pcard"><h3>Companhia</h3><div class="pc-val"><span class="chip" id="streakChip">🔥 —</span></div><p class="pc-note" id="streakNote">Dias seguidos abrindo o app.</p></section>
+    </div>
+    <button type="button" class="btn" data-open="dlgSettings">⚙️ Abrir ajustes e sensores</button>
+  </div>
+</dialog>
+
+<!-- Níveis -->
+<dialog id="dlgLevels" class="sheet" aria-labelledby="tLevels">
+  <div class="sheet-head"><h2 id="tLevels">Níveis do pet</h2><button type="button" class="icon-btn" data-close aria-label="Fechar">✕</button></div>
+  <div class="sheet-body">
+    <p class="hint" id="lvIntro"></p>
+    <div id="lvList"></div>
+    <p class="hint">Tudo se influencia: carências derrubam o bem-estar geral; com tudo em dia, o desgaste diminui e o pet floresce. Veja o funcionamento no README.</p>
   </div>
 </dialog>
 
@@ -279,6 +302,12 @@
     <h3>Tema</h3>
     <div class="themes" id="themeGrid" role="radiogroup" aria-label="Tema visual"></div>
 
+    <h3>Tamanho do texto</h3>
+    <div class="seg" id="textSeg" role="radiogroup" aria-label="Tamanho do texto">
+      <button type="button" role="radio" data-text="normal">Padrão</button>
+      <button type="button" role="radio" data-text="large">Grande</button>
+      <button type="button" role="radio" data-text="xlarge">Muito grande</button>
+    </div>
     <h3>Modo</h3>
     <div class="seg" id="modeSeg" role="radiogroup" aria-label="Modo claro ou escuro">
       <button type="button" role="radio" data-mode="system">Sistema</button>
@@ -316,9 +345,6 @@
     <h3>Aplicativo</h3>
     <button type="button" class="btn" id="btnInstall">⬇️ Instalar app</button>
     <p class="hint" id="installNote"></p>
-    <label class="switch"><input type="checkbox" id="optPrefetch"><span>Baixar todos os emojis para uso offline <small>(≈ 54 MB, uma vez)</small></span></label>
-    <button type="button" class="btn" id="btnPrefetch">📦 Baixar emojis agora</button>
-    <p class="hint" id="cacheNote"></p>
 
     <h3>Zona de perigo</h3>
     <button type="button" class="btn danger" id="btnReset">🗑️ Resetar pet…</button>

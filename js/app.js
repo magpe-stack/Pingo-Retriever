@@ -3,7 +3,7 @@
   'use strict';
 
   var E = window.PingoEngine, C = window.PingoCatalog, A = window.PingoAudio, SN = window.PingoSensors, SO = window.PingoSocial, QR = window.PingoQR;
-  var APP_VERSION = '1.2.0';
+  var APP_VERSION = '1.3.0';
   var LS_STATE = 'pingo-retriever:state:v1';
   var LS_SETTINGS = 'pingo-retriever:settings:v1';
   var ASSET_CACHE = 'pingo-emoji-v1'; // mesmo nome usado em sw.js
@@ -25,15 +25,17 @@
   var CALL_TEXT = {
     hunger: 'Pingo está com fome!', happy: 'Pingo quer brincar!', dirty: 'Pingo precisa de uma limpeza!',
     sick: 'Pingo não está bem…', tantrum: 'Pingo está fazendo birra!', sleepy: 'Pingo está com sono.',
-    light: 'Apague a luz para o Pingo dormir.', cold: 'Pingo está com frio!', walk: 'Pingo quer passear!'
+    light: 'Apague a luz para o Pingo dormir.', cold: 'Pingo está com frio!', walk: 'Pingo quer passear!',
+    thirst: 'Pingo está com sede!', groom: 'Pingo precisa de uma escovada!', vetcare: 'Pingo precisa ir ao veterinário!',
+    lonely: 'Pingo quer colo e companhia!', bored: 'Pingo está entediado!', train: 'Pingo quer treinar!'
   };
   function ct(k) { return (CALL_TEXT[k] || '').replace(/Pingo/g, state.pet.name || 'Pingo'); }
-  var CALL_ICON = { hunger: '🍖', happy: '🎾', dirty: '💩', sick: '🤒', tantrum: '💢', sleepy: '😴', light: '💡', cold: '🥶', walk: '🦮' };
+  var CALL_ICON = { hunger: '🍖', happy: '🎾', dirty: '💩', sick: '🤒', tantrum: '💢', sleepy: '😴', light: '💡', cold: '🥶', walk: '🦮', thirst: '💧', groom: '🪮', vetcare: '🩺', lonely: '🤗', bored: '🥱', train: '🛡️' };
   var CAUSE_TEXT = { age: 'velhice — foi brincar nas estrelas', sick: 'doença', neglect: 'falta de cuidados' };
   var EVENT_TEXT = { event: 'chegou uma surpresa', dream: 'teve um sonho', hatch: 'nasceu', evolve: 'evoluiu', sleep: 'dormiu', wake: 'acordou', poop: 'fez cocô', sick: 'ficou doente', tantrum: 'fez birra', end: 'partiu' };
   var STAGE_SCALE = { egg: 1, baby: 0.62, child: 0.78, teen: 0.92, adult: 1.05, senior: 0.98 };
 
-  // Subconjuntos dos mesmos 108 emojis para contextos específicos (tontura, calor, frio).
+  // Subconjuntos dos mesmos 107 emojis para contextos específicos (tontura, calor, frio).
   var EXTRA = { dizzy: ['1f974', '1f635_200d_1f4ab', '1f635'], hot: ['1f975', '1fae0'], cold: ['1f976', '1f636_200d_1f32b'] };
   function groupCodes(gid) { if (EXTRA[gid]) return EXTRA[gid]; var g = C.byGroup[gid]; return g ? g.codes : null; }
 
@@ -64,12 +66,13 @@
   var state = loadState();
 
   function loadSettings() {
-    var d = { theme: 'original', mode: 'system', mute: false, vibrate: true, notify: false, autoPrefetch: true, sensors: { weather: false, motion: false, battery: true, light: false, mic: false } };
+    var d = { theme: 'original', mode: 'system', text: 'normal', mute: false, vibrate: true, notify: false, sensors: { weather: false, motion: false, battery: true, light: false, mic: false } };
     try {
       var s = JSON.parse(store.get(LS_SETTINGS) || '{}');
       if (THEME_BY_ID[s.theme]) d.theme = s.theme;
       if (MODES.indexOf(s.mode) >= 0) d.mode = s.mode;
-      ['mute', 'vibrate', 'notify', 'autoPrefetch'].forEach(function (k) { if (typeof s[k] === 'boolean') d[k] = s[k]; });
+      if (['normal', 'large', 'xlarge'].indexOf(s.text) >= 0) d.text = s.text;
+      ['mute', 'vibrate', 'notify'].forEach(function (k) { if (typeof s[k] === 'boolean') d[k] = s[k]; });
       if (s.sensors && typeof s.sensors === 'object') Object.keys(d.sensors).forEach(function (k) { if (typeof s.sensors[k] === 'boolean') d.sensors[k] = s.sensors[k]; });
     } catch (e) { /* usa padrão */ }
     return d;
@@ -109,7 +112,7 @@
   }
   function applyTheme() {
     var r = document.documentElement;
-    r.dataset.theme = settings.theme; r.dataset.scheme = resolveScheme();
+    r.dataset.theme = settings.theme; r.dataset.scheme = resolveScheme(); r.dataset.text = settings.text;
     var bg = getComputedStyle(document.body).getPropertyValue('--bg').trim();
     var m = $('meta[name="theme-color"]'); if (m && bg) m.setAttribute('content', bg);
     $('#btnScheme').setAttribute('aria-label', 'Alternar entre tema claro e escuro (agora: ' + (r.dataset.scheme === 'dark' ? 'escuro' : 'claro') + ')');
@@ -242,7 +245,7 @@
 
   /* ---------------- Cenários ---------------- */
   var SCENE_BY_ACT = { meal: 'kitchen', snack: 'kitchen', water: 'kitchen', treat: 'kitchen', clean: 'bathroom', bath: 'bathroom', brush: 'bathroom',
-    vet: 'clinic', medicine: 'clinic', walk: 'street', play: 'yard' };
+    vet: 'clinic', medicine: 'clinic', walk: 'street', play: 'yard', train: 'yard' };
   var sceneHold = { name: null, until: 0 }, curScene = '', sceneT = 0;
   function holdScene(act, ms) { var n = SCENE_BY_ACT[act]; if (n) { sceneHold = { name: n, until: Date.now() + (ms || 15000) }; } }
   function sceneName() {
@@ -283,6 +286,23 @@
   var lastAlertKey = '', lastPoops = -1;
   function daypart(t) { var h = new Date(t).getHours(); return h >= 7 && h < 17 ? 'day' : (h >= 17 && h < 19) || h === 6 ? 'dusk' : 'night'; }
 
+  function renderLevels(egg) {
+    var p = state.pet, lv = E.levelsOf(p), O = E.overall(p), ov = O.score, rd = Math.round(E.readiness(p));
+    var low = E.LEVELS.filter(function (d) { return lv[d.id] < 25; }).length;
+    $('#lvSum').textContent = egg ? '' : '🛡️ ' + Math.round(p.work) + ' · geral ' + ov + (low ? ' · ⚠ ' + low : '');
+    var dlg = $('#dlgLevels');
+    if (!dlg.open) return;
+    $('#lvIntro').textContent = 'Bem-estar geral: ' + ov + '/100 (' + O.tier + ') · Prontidão para o trabalho: ' + rd + '/100 (disciplina, saúde, energia e higiene).';
+    var box = $('#lvList'), fam = '', html = '';
+    E.LEVELS.forEach(function (d) {
+      if (d.fam !== fam) { fam = d.fam; html += '<h3 class="lv-fam">' + fam + '</h3>'; }
+      var v = Math.round(lv[d.id]);
+      html += '<div class="lv-row' + (v < 25 ? ' low' : '') + '"><div class="lv-head"><span aria-hidden="true">' + d.ico + '</span><b>' + d.label + '</b><span class="lv-v">' + v + '</span></div>' +
+        '<div class="bar" role="meter" aria-label="' + d.label + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + v + '" style="--v:' + v + '%"><i></i></div>' +
+        '<p class="lv-note"><span>▲ ' + d.up + '</span><span>▼ ' + d.down + '</span></p></div>';
+    });
+    box.innerHTML = html;
+  }
   function render() {
     var p = state.pet, now = Date.now(), egg = p.stage === 'egg';
     // Cabeçalho
@@ -345,10 +365,12 @@
       $('#v-' + k).textContent = egg ? '—' : v;
     });
 
+    renderLevels(egg);
+
     // Ações
     $$('.act[data-call]').forEach(function (b) {
-      var c = b.dataset.call;
-      b.classList.toggle('needed', !!(c && p.calls[c] && !p.ended));
+      var cs = (b.dataset.call || '').split(' '), on = cs.some(function (c) { return c && p.calls[c]; });
+      b.classList.toggle('needed', !!(on && !p.ended));
     });
     $$('.act.cat').forEach(function (b) {
       var grid = document.querySelector('.drawer-grid[data-cat="' + b.dataset.menu + '"]');
@@ -413,6 +435,7 @@
       case 'walk': res = E.walk(state, now); break;
       case 'music': res = E.music(state, now); break;
       case 'hug': res = E.hug(state, now); break;
+      case 'train': res = E.train(state, now); break;
       case 'talk': res = E.talk(state, now); break;
       case 'pet': res = E.stroke(state, now); if (res.ok) spawnHearts(); break;
       case 'name': closeActs(); openDialog('dlgCard'); return;
@@ -727,6 +750,7 @@
     if (id === 'dlgDiary') fillDiary();
     if (id === 'dlgAlbum') fillAlbum();
     if (id === 'dlgCard') fillCard();
+    if (id === 'dlgPanel') updateStreakChip();
     if (id === 'dlgAlbum') fillFinds();
     if (id === 'dlgAbout') $('#appVersion2').textContent = APP_VERSION;
     if (id === 'dlgSettings') syncSettingsUI();
@@ -853,7 +877,8 @@
   function syncSettingsUI() {
     $$('#themeGrid .theme-btn').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.theme === settings.theme)); });
     $$('#modeSeg button').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.mode === settings.mode)); });
-    $('#optMute').checked = settings.mute; $('#optVibrate').checked = settings.vibrate; $('#optPrefetch').checked = settings.autoPrefetch;
+    $$('#textSeg button').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.text === settings.text)); });
+    $('#optMute').checked = settings.mute; $('#optVibrate').checked = settings.vibrate;
     var mb = $('#btnMute'); mb.setAttribute('aria-pressed', String(settings.mute));
     mb.setAttribute('aria-label', settings.mute ? 'Ativar sons (modo silencioso ligado)' : 'Silenciar sons');
     mb.firstChild.textContent = settings.mute ? '🔇' : '🔊';
@@ -946,6 +971,7 @@
           E.addLog(state, Date.now(), 'load', 'Save carregado de arquivo.');
           if (THEME_BY_ID[res.settings.theme]) settings.theme = res.settings.theme;
           if (MODES.indexOf(res.settings.mode) >= 0) settings.mode = res.settings.mode;
+          if (['normal', 'large', 'xlarge'].indexOf(res.settings.text) >= 0) settings.text = res.settings.text;
           saveSettings(); applyTheme(); lastPoops = -1; lastAlertKey = ''; bags = {};
           persist(); render(); refreshMood('hard'); updateAlbumCount(); updateSaveNote();
           $('#dlgSettings').close(); toast('Save carregado!');
@@ -1004,49 +1030,6 @@
   }
   window.addEventListener('online', updateNet); window.addEventListener('offline', updateNet);
 
-  /* Cache dos 108 emojis: baixa aos poucos, 2 por vez, sem travar a inicialização. */
-  var prefetch = { running: false, done: 0 };
-  function cacheTotal() { return C.ALL.length - Object.keys(failed).length; }
-  function updateCacheUI(count) {
-    if (count != null) prefetch.done = count;
-    var chip = $('#cacheChip'), note = $('#cacheNote');
-    if (!('caches' in window)) { chip.hidden = true; note.textContent = 'Este navegador não permite cache offline.'; return; }
-    chip.hidden = false; chip.textContent = prefetch.done >= cacheTotal() ? '📦 ✓' : '📦 ' + prefetch.done + '/' + cacheTotal();
-    chip.title = 'Emojis animados guardados para uso offline';
-    note.textContent = 'Emojis guardados para uso offline: ' + prefetch.done + ' de ' + cacheTotal() + '. O app e o jogo já funcionam offline; sem o emoji em cache, o Pingo usa a versão Unicode do emoji.';
-  }
-  function countCached() {
-    if (!('caches' in window)) return Promise.resolve(0);
-    return caches.open(ASSET_CACHE).then(function (c) { return c.keys(); }).then(function (k) { return k.length; }).catch(function () { return 0; });
-  }
-  async function prefetchAll(manual) {
-    if (!('caches' in window) || prefetch.running) return;
-    if (!navigator.onLine) { if (manual) toast('Sem internet agora.'); return; }
-    prefetch.running = true; $('#btnPrefetch').disabled = true;
-    var cache = await caches.open(ASSET_CACHE), queue = C.ALL.slice(), count = await countCached();
-    updateCacheUI(count);
-    async function worker() {
-      while (queue.length) {
-        var it = queue.shift();
-        try {
-          if (await cache.match(it.file)) continue;
-          var r = await fetch(it.file);
-          if (r.ok) { await cache.put(it.file, r); count++; } else failed[it.code] = 1;
-        } catch (e) { if (!navigator.onLine) { queue.length = 0; } }
-        updateCacheUI(count);
-        await sleep(manual ? 30 : 250);
-      }
-    }
-    await Promise.all([worker(), worker()]);
-    prefetch.running = false; $('#btnPrefetch').disabled = false;
-    updateCacheUI(await countCached());
-    if (manual) toast('Emojis offline: ' + prefetch.done + ' de ' + cacheTotal() + '.');
-  }
-  function maybeAutoPrefetch() {
-    var conn = navigator.connection || {};
-    if (!settings.autoPrefetch || conn.saveData || conn.type === 'cellular') return;
-    prefetchAll(false);
-  }
 
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
@@ -1084,14 +1067,14 @@
     });
     $('#nameForm').addEventListener('submit', submitName);
     $('#eventBtn').addEventListener('click', claimEvent);
+    watchChips();
     $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('dialog').close(); }); });
     $('#btnMute').addEventListener('click', function () { setMute(!settings.mute); });
     $('#optMute').addEventListener('change', function (e) { setMute(e.target.checked); });
     $('#optVibrate').addEventListener('change', function (e) { settings.vibrate = e.target.checked; saveSettings(); if (settings.vibrate) vibrate(30); });
-    $('#optPrefetch').addEventListener('change', function (e) { settings.autoPrefetch = e.target.checked; saveSettings(); if (settings.autoPrefetch) maybeAutoPrefetch(); });
-    $('#btnPrefetch').addEventListener('click', function () { prefetchAll(true); });
     $('#btnScheme').addEventListener('click', function () { settings.mode = document.documentElement.dataset.scheme === 'dark' ? 'light' : 'dark'; saveSettings(); applyTheme(); });
     $$('#modeSeg button').forEach(function (b) { b.addEventListener('click', function () { settings.mode = b.dataset.mode; saveSettings(); applyTheme(); }); });
+    $$('#textSeg button').forEach(function (b) { b.addEventListener('click', function () { settings.text = b.dataset.text; saveSettings(); applyTheme(); }); });
     $('#btnFull').addEventListener('click', toggleFullscreen);
     $('#btnNotify').addEventListener('click', toggleNotify);
     $('#btnInstall').addEventListener('click', installClick);
@@ -1136,10 +1119,8 @@
     window.addEventListener('hashchange', checkHash);
 
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { /* opcional */ }
-    countCached().then(updateCacheUI);
     window.addEventListener('load', function () {
       registerSW();
-      setTimeout(maybeAutoPrefetch, 6000);
     });
   }
 
@@ -1188,6 +1169,25 @@
   function cap(n) { return n.charAt(0).toUpperCase() + n.slice(1); }
   function setNote(n, text) { var e = $('#n' + cap(n)); if (e) e.textContent = text; }
 
+  /* Resumo curto do botão "Painel": acompanha as pílulas sem acoplar o código que as atualiza. */
+  function updatePanelSummary() {
+    var parts = ['netChip', 'battChip', 'tempChip'].map(function (id) { var c = $('#' + id); return c && !c.hidden ? c.textContent.trim() : ''; }).filter(Boolean);
+    if (!$('#micChip').hidden) parts.push('🎙️');
+    $('#panelSummary').textContent = parts.join(' · ') || '● Online';
+    var warn = !navigator.onLine || $('#battChip').classList.contains('warn');
+    $('#btnPanel').classList.toggle('warn', warn);
+  }
+  function watchChips() {
+    if (!('MutationObserver' in window)) return;
+    var mo = new MutationObserver(updatePanelSummary);
+    ['netChip', 'battChip', 'tempChip', 'micChip'].forEach(function (id) { mo.observe($('#' + id), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] }); });
+    updatePanelSummary();
+  }
+  function updateStreakChip() {
+    var st = state.streak || { count: 0, best: 0 };
+    $('#streakChip').textContent = '🔥 ' + st.count + (st.count === 1 ? ' dia' : ' dias');
+    $('#streakNote').textContent = 'Dias seguidos abrindo o app (melhor: ' + st.best + '). Coleção: ' + Object.keys(state.finds || {}).length + ' de ' + Object.keys(E.FINDS).length + ' achados.';
+  }
   function updateChips() {
     var b = $('#battChip'), t = $('#tempChip'), m = $('#micChip');
     var bt = env.battery;
@@ -1392,7 +1392,7 @@
   }
 
   // Ponto de inspeção para testes/depuração (somente leitura de estado).
-  window.__pingo = { get scene() { return curScene; }, get lastCode() { return lastCode; }, get mood() { return curMood; }, get state() { return state; }, get settings() { return settings; }, tick: tick, render: render, failed: failed, showGroup: showGroup, prefetchAll: prefetchAll };
+  window.__pingo = { get scene() { return curScene; }, get lastCode() { return lastCode; }, get mood() { return curMood; }, get state() { return state; }, get settings() { return settings; }, tick: tick, render: render, failed: failed, showGroup: showGroup };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

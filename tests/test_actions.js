@@ -2,7 +2,7 @@ const E=require(require('path').join(__dirname,'..','js','engine.js')),assert=re
 const day=new Date(2026,0,5,14).getTime();
 function mk(){const s=E.defaultState(day);E.advance(s,day,day+2*60000,{rand:()=>0.5});const p=s.pet;p.hunger=50;p.happy=50;p.hygiene=40;p.energy=80;p.comfort=60;return s}
 let s=mk(),t=day+2*60000,r;
-r=E.water(s,t); assert(r.ok); r=E.water(s,t+1000); assert(!r.ok); assert(E.water(s,t+5*60000).ok);
+r=E.water(s,t); assert(r.ok); r=E.water(s,t+1000); assert(!r.ok); s.pet.water=40; assert(E.water(s,t+5*60000).ok); s.pet.water=95; assert(!E.water(s,t+20*60000).ok,'cheio recusa');
 r=E.treat(s,t); assert(r.ok); const d=s.pet.discipline; assert(!E.treat(s,t+1000).ok);
 r=E.bath(s,t); assert(r.ok); assert.equal(s.pet.hygiene,100); assert(s.pet.comfort<60); assert(!E.bath(s,t+1000).ok);
 s.pet.sick=true; s.pet.pills=2; r=E.vet(s,t); assert(r.ok&&!s.pet.sick); assert(!E.vet(s,t+1000).ok); assert(E.vet(s,t+31*60000).ok);

@@ -19,7 +19,8 @@ E.advance(s,t,t+6*86400000,{rand:seeded(4)}); console.log('6d: stage',s.pet.stag
 // 5) cuidado ativo: alimentar regularmente mantém vivo 5 dias
 s=E.defaultState(T0); E.advance(s,T0,T0+5*60000,{rand:seeded(5)}); t=T0+5*60000; const rnd=seeded(6);
 for(let i=0;i<5*24*4;i++){ const nt=t+15*60000; E.advance(s,t,nt,{rand:rnd}); t=nt; const p=s.pet;
- if(p.hunger<60)E.feed(s,'meal',t,rnd); if(p.happy<60&&E.canPlay(p).ok)E.playResult(s,t,12,10); if(p.poops||p.hygiene<60)E.clean(s,t); if(p.sick)E.medicine(s,t); if(p.tantrum)E.discipline(s,t); if(p.sleeping&&p.lightOn)E.toggleLight(s,t); if(!p.sleeping&&p.energy<20)E.toggleSleep(s,t);}
+ if(p.hunger<60)E.feed(s,'meal',t,rnd); if(p.happy<60&&E.canPlay(p).ok)E.playResult(s,t,12,10); if(p.poops||p.hygiene<60)E.clean(s,t); if(p.sick)E.medicine(s,t); if(p.tantrum)E.discipline(s,t); if(p.sleeping&&p.lightOn)E.toggleLight(s,t); if(!p.sleeping&&p.energy<20)E.toggleSleep(s,t);
+ if(p.water<60)E.water(s,t); if(p.groom<50)E.brush(s,t); if(p.vet<40)E.vet(s,t); if(p.affection<50)E.hug(s,t); if(p.mind<50)E.talk(s,t); if(p.walkNeed<40)E.walk(s,t,rnd); if(p.work<50)E.train(s,t); if(p.sleeping&&!p.blanket)E.blanket(s,t);}
 console.log('5d cuidado: stage',s.pet.stage,'form',s.pet.form,'mistakes',s.pet.careMistakes,'ended',s.pet.ended,'health',s.pet.health.toFixed(0),'meals',s.pet.stats.meals,'log',s.log.length);
 assert(!s.pet.ended);
 // 6) sanitize
