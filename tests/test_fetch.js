@@ -1,0 +1,12 @@
+const E=require(require('path').join(__dirname,'..','js','engine.js')),assert=require('assert');
+assert.deepEqual(E.fetchPoints(0.1,0.1).pts,3); assert.equal(E.fetchPoints(0.1,0.1).label,'Fraco demais!');
+assert.equal(E.fetchPoints(0.5,0.5).pts,4); assert.equal(E.fetchPoints(0.9,0.5).pts,5); assert.equal(E.fetchPoints(0.9,0.9).acc,2); assert.equal(E.fetchPoints(0.9,1.5).acc,1); assert.equal(E.fetchPoints(0.9,3).pts,2);
+assert.equal(E.fetchPoints(NaN,NaN).pts,3); assert.equal(E.fetchPoints(5,0).dist,2);
+const day=new Date(2026,0,5,14).getTime(); const s=E.defaultState(day); E.advance(s,day,day+2*60000,{rand:()=>.5}); const t=day+2*60000;
+assert(!E.fetchResult(E.defaultState(day),day,10).ok);
+s.pet.happy=40; let r=E.fetchResult(s,t,20); assert(r.ok&&r.emotion==='joy'&&s.pet.happy>70&&s.pet.stats.fetches===1&&s.pet.stats.fetchBest===20);
+r=E.fetchResult(s,t,4); assert(r.ok&&r.emotion==='fun'&&s.pet.stats.fetchBest===20);
+r=E.fetchResult(s,t,9999); assert(s.pet.stats.fetchBest===25);
+const o=E.sanitize(JSON.parse(JSON.stringify({app:'pingo-retriever',version:2,state:s})),t+1e3); assert.equal(o.state.pet.stats.fetchBest,25);
+const old=JSON.parse(JSON.stringify({app:'pingo-retriever',version:1,state:s})); delete old.state.pet.stats.fetches; delete old.state.pet.stats.fetchBest; assert.equal(E.sanitize(old,t+1e3).state.pet.stats.fetches,0);
+console.log('fetch engine OK');

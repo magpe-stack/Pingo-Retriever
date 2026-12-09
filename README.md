@@ -10,6 +10,7 @@ js/    catalog.js (108 emojis por emoção)  engine.js (regras do jogo, sem DOM)
        audio.js (Web Audio)  qr.js (gerador de QR)  sensors.js (clima, movimento, bateria, luz, microfone)
        social.js (DNA, link, Web Share, leitura de QR)  app.js (interface, save/open, PWA)
 icons/ assets/ (107 .webp, nomes normalizados: emoji_uXXXX_2d.webp)
+tests/ testes do motor (Node, sem navegador)   LICENSE (MIT)   NOTICE.md (créditos do Noto Emoji)
 ```
 Para montar `assets/` a partir dos seus zips: `python3 tools/montar_assets.py 1.zip 2.zip 3.zip`.
 
@@ -21,6 +22,7 @@ cd pingo
 python3 -m http.server 8080      # ou: npx serve .
 ```
 Abra http://localhost:8080 no Chrome (localhost conta como contexto seguro para o Service Worker). No celular Android: use HTTPS (publicação) ou `chrome://inspect` com redirecionamento de porta.
+Testes do motor (regras do jogo, sem navegador): `node tests/run.js` (precisa só do Node).
 Teste offline: DevTools > Application > Service Workers > Offline, ou modo avião.
 
 ## Publicar
@@ -52,6 +54,9 @@ Ajustes > Resetar pet: 2 confirmações; a 2ª libera o botão só após 3 s. Á
 ## Licenças
 - **Código:** MIT — veja `LICENSE`.
 - **Emojis animados:** Noto Emoji, do Google (https://googlefonts.github.io/noto-emoji-files/), licença **CC BY 4.0** (https://creativecommons.org/licenses/by/4.0/). Crédito: "Animated Noto Emoji © Google". Detalhes em `NOTICE.md`.
+
+## Resumo da v1.2
+Carteirinha e nome do pet · ritmo mais rápido · emoções com causa · 5 menus com 19 ações · cenários por atividade · Busca do Retriever · eventos raros, coleção e sequência de dias. Os detalhes de cada parte estão abaixo. Saves das versões 1.0 e 1.1 continuam abrindo.
 
 ## Novidades da v1.2 (etapa 1)
 - **Carteirinha do pet:** a tela sempre mostra a raça "Pingo Retriever" e o nome que o tutor escolheu; toque no cabeçalho para ver e trocar o nome (1 a 12 caracteres, a qualquer momento).
